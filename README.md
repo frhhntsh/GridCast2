@@ -52,9 +52,9 @@ Your supervisor asked for validation on real commercial-building data. Two datas
 
 | | CU-BEMS (Bangkok office) | BDG2 (1,636 buildings) |
 |---|---|---|
-| Status | **Done** — results in the app (Behind the scenes) | **Script ready, not run**: the supplied zip held only Git LFS stubs (131-byte pointer files, no data) |
+| Status | **Done** — shown in the app (Behind the scenes) | **Done** — 100 real commercial buildings, shown in the app |
 | Why useful | Tropical climate, real building, AC / lighting / plug split | Breadth: many buildings and uses |
-| Limits | One building, ~3.7 test months, no outdoor weather, `2019Floor6.csv` truncated | Temperate climates (N. America / Europe) |
+| Limits | One building, ~3.7 test months, no outdoor weather, `2019Floor6.csv` truncated | N. America / Europe; Retail under-represented (4 passed screening); poor-quality meters screened out |
 
 ```bash
 cd validation
@@ -64,9 +64,18 @@ python validate_cubems.py --sewa "<SEWA workbook>"                        # -> r
 python validate_bdg2.py --root <path to that clone> --max-buildings 100   # ~10 s per building
 python export_for_web.py                                                  # -> public/data/validation.json (shown in the app)
 ```
-Headline (CU-BEMS, hour-ahead, trained on 12 months, tested on the unseen months): CV(RMSE) ≈ 10% and NMBE ≈ −0.1%, inside ASHRAE
-Guideline 14's hourly limits (30% / ±10%); the naive last-hour guess scores ≈ 49%. A model trained on SEWA and applied as-is scores ≈ 50%
-(fails) — so GridCast must be trained **per building**; the SEWA model is the prototype.
+Headline results (hour-ahead, trained per building on the first year, tested on unseen data):
+* **BDG2, 100 buildings (train 2016 → test 2017):** median CV(RMSE) 8.4% (naive last-hour guess 10.2%); **94 of 100 pass** ASHRAE Guideline 14's hourly limits (30% / ±10%);
+  the model beats the naive guess in 78 of 100 (worse in 22); typical monthly peak (MD) error 3.8% (worst 10%: 13%); 90% range held 89.8% of the time.
+  Weather: no help at 1 h ahead, ~2.4% at 24 h ahead. CatBoost was the best model in 71 buildings, LightGBM 26, XGBoost 3.
+* **CU-BEMS, Bangkok office:** CV(RMSE) ≈ 10% and NMBE ≈ −0.1% vs 49% for the naive guess; MD error 1.2% under ToU.
+* A model trained on SEWA and applied as-is to the Bangkok building scores ≈ 50% (fails) — so GridCast must be trained **per building**; SEWA is the prototype.
+* Weak spots: peak **alerts** (typical precision ~32%), irregular buildings (4 of the 6 failures have a naive error above 30% too), and level shifts between years.
+
+## Thesis figures (`thesis_figures/`)
+`python thesis_figures/make_all_figures.py` regenerates ~40 figures (300 dpi), captions with the numbers, and appendix tables for the SEWA demo,
+the Bangkok office (CU-BEMS) and the 100 real buildings (BDG2). Details in `thesis_figures/README.md`. The first versions of the SEWA scripts and
+images are kept in `thesis_figures/sewa/original_as_uploaded/`.
 
 ## Tests
 ```bash

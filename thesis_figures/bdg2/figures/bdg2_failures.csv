@@ -1,0 +1,7 @@
+building,use,site,sqm,best_model,CV_RMSE_XGBoost_%,CV_RMSE_LightGBM_%,CV_RMSE_CatBoost_%,CV_RMSE_Blend_%,CV_RMSE_naive_%,NMBE_XGBoost_%,NMBE_LightGBM_%,NMBE_CatBoost_%,NMBE_Blend_%,ASHRAE_pass_XGBoost,gain_over_naive_%,MD_error_ToU_%,bill_error_ToU_%,peak_hour_F1,interval_coverage_%,alert_recall_ToU_%,alert_precision_ToU_%,DR_saving_%_of_bill_ToU
+Eagle_assembly_Candice,Entertainment/public assembly,Eagle,7867.8,CatBoost,83.018,82.327,79.757,81.878,96.183,-2.596,-0.167,0.311,-1.381,False,13.688,21.115,12.752,0.554,86.058,27.273,20.69,6.743
+Bull_assembly_Daryl,Entertainment/public assembly,Bull,1491.3,CatBoost,50.852,50.14,48.241,49.555,53.825,-3.972,-1.62,0.89,-2.796,False,5.523,50.689,29.711,0.675,93.125,63.462,22.449,12.688
+Robin_lodging_Phillip,Lodging/residential,Robin,6181.0,LightGBM,44.539,40.883,42.195,42.637,13.654,-21.739,-19.943,-20.21,-20.841,False,-226.202,11.977,16.48,0.719,50.684,54.762,9.664,5.116
+Lamb_assembly_Katelyn,Entertainment/public assembly,Lamb,4519.0,LightGBM,42.996,30.309,32.266,35.957,37.21,-20.911,-10.707,-12.483,-15.809,False,-15.55,108842.043,384.78,0.858,51.712,53.947,7.977,2.884
+Hog_office_Lavon,Office,Hog,1530.3,CatBoost,34.558,32.986,32.809,33.267,33.098,2.003,1.364,2.026,1.683,False,-4.413,39.893,21.944,0.905,90.776,51.948,31.008,7.335
+Hog_office_Catalina,Office,Hog,4900.4,LightGBM,31.141,23.468,24.016,26.777,14.603,4.926,2.368,2.772,3.647,False,-113.252,14.941,8.962,0.86,89.92,68.966,34.483,7.445
