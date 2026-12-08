@@ -7,7 +7,6 @@ C.defaults.font.family = "'Inter', system-ui, sans-serif";
 C.defaults.font.size = 12.5;
 C.defaults.color = COL.soft;
 C.defaults.animation = false;
-export const setChartAnimation = (on) => { C.defaults.animation = on ? { duration: 750, easing: 'easeOutCubic' } : false; };
 C.defaults.plugins.legend.labels.usePointStyle = true;
 C.defaults.plugins.legend.labels.boxWidth = 8;
 C.defaults.plugins.legend.labels.boxHeight = 8;
@@ -77,21 +76,31 @@ const windowBand = {
 C.register(peakBands, windowBand, hline, notes);
 
 const live = [];
-export function destroyCharts() { while (live.length) live.pop().destroy(); }
+export function destroyCharts() { while (live.length) { try { live.pop().destroy(); } catch (e) { /* already gone */ } } }
 const mountQueue = [];
 export const afterMount = (fn) => mountQueue.push(fn);
-export function runMount() { while (mountQueue.length) mountQueue.shift()(); }
+export function runMount() {
+  while (mountQueue.length) { const fn = mountQueue.shift(); try { fn(); } catch (e) { console.error('chart mount failed', e); } }   // one broken chart must never take the others down
+}
+/** Redraw every chart once the page has settled (guards against a canvas that was composited before its layer was ready). */
+export function redrawCharts() { for (const c of live) { try { c.resize(); c.update('none'); } catch (e) { /* ignore */ } } }
 
 export function make(canvas, type, data, options = {}) {
   const base = {
-    responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+    responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
     plugins: { legend: { position: 'top', align: 'start' }, tooltip: { backgroundColor: 'rgba(20,32,31,.92)', titleFont: { family: 'Inter', weight: '600' }, bodyFont: { family: 'Inter' }, padding: 11, cornerRadius: 12, boxPadding: 4 } },
     scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12 } }, y: { grid: { color: COL.grid }, border: { display: false } } },
   };
   const merge = (a, b) => { for (const k of Object.keys(b)) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object') merge(a[k], b[k]); else a[k] = b[k]; } return a; };
-  const chart = new C(canvas, { type, data, options: merge(base, options) });
-  live.push(chart);
-  return chart;
+  try {
+    const chart = new C(canvas, { type, data, options: merge(base, options) });
+    live.push(chart);
+    return chart;
+  } catch (e) {
+    console.error('chart could not be drawn', e);
+    const box = canvas.parentElement; if (box) { box.textContent = ''; const p = document.createElement('p'); p.className = 'tiny'; p.style.padding = '24px 4px'; p.textContent = `This chart could not be drawn (${String(e.message || e).slice(0, 120)}). Reloading the page usually fixes it.`; box.append(p); }
+    return null;
+  }
 }
 export const ranges = (mask, from, to) => {  // contiguous index ranges where mask is 1, relative to `from`
   const out = []; let start = null;

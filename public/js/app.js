@@ -1,7 +1,7 @@
 // GridCast.my – app shell: navigation, demo "present" controls, training strip, session restore.
 import { h, fmtDate, fmtHour, isoDate, LOGO_SVG } from './dom.js';
 import { S, MODES, restore, save, useDemo, startTraining, recompute, advance, demoWindow, setPresent, clearSaved } from './store.js';
-import { destroyCharts, runMount, setChartAnimation } from './charts.js';
+import { destroyCharts, runMount, redrawCharts } from './charts.js';
 import { hooks, simBadge } from './ui.js';
 import { pageSetup } from './pages_setup.js';
 import { pageNow, pageForecast } from './pages_forecast.js';
@@ -19,7 +19,7 @@ let enter = true, wasGate = false;           // animate when a page is opened (o
 function playEntrance(root) {
   if (REDUCED) return;
   const sel = '.hero, .card, .saving, .sec, .pick, .lever, .strip, .callout, h1', all = [...root.querySelectorAll(sel)];
-  const top = all.filter((el) => !all.some((o) => o !== el && o.contains(el)));
+  const top = all.filter((el) => !all.some((o) => o !== el && o.contains(el)) && !el.querySelector('canvas'));      // panels that hold a chart appear instantly: canvases and moving layers do not mix well on every graphics card
   top.forEach((el, i) => { el.classList.add('reveal'); el.style.animationDelay = Math.min(i, 9) * 55 + 'ms'; });
   root.querySelectorAll('.hero-num, .stat-big').forEach((el) => {
     const t = el.firstChild; if (!t || t.nodeType !== 3 || el.childNodes.length > 2) return;
@@ -80,13 +80,13 @@ function render(progressOnly) {
   document.body.classList.toggle('training', S.modelState.state === 'training');      // the trainer needs the CPU: no continuous animation meanwhile
   if (S.model && S.data) recompute();
   const gated = NEEDS_MODEL.has(S.page) && !S.live; if (wasGate && !gated) enter = true; wasGate = gated;
-  setChartAnimation(enter && !REDUCED);
   const [, fn] = PAGES[S.page]; let body;
   try { body = NEEDS_MODEL.has(S.page) && !S.live ? gate() : fn(); } catch (e) { console.error(e); body = h('div', { class: 'card errcard' }, h('h2', null, 'Something went wrong on this page'), h('p', { class: 'muted' }, String(e.message || e)), h('button', { class: 'btn small', onclick: () => hooks.go('setup') }, 'Back to Setup')); }
   $('#app').replaceChildren(header(), demoBar() || document.createComment(''), trainStrip() || document.createComment(''), h('main', null, h('div', { class: 'wrap' }, body)), footer());
   runMount();
   if (enter) playEntrance($('main'));
   enter = false;
+  setTimeout(redrawCharts, 900);
 }
 hooks.rerender = render;
 hooks.go = (p) => { S.page = p; enter = true; window.scrollTo({ top: 0, behavior: 'instant' }); render(); window.scrollTo({ top: 0, behavior: 'instant' }); };
@@ -102,4 +102,6 @@ async function boot() {
   S.page = S.data && S.settings.setupDone ? 'now' : 'setup'; render();
   if (S.data && S.settings.setupDone) startTraining(hooks.rerender);
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) redrawCharts(); });
+window.addEventListener('focus', () => redrawCharts());
 boot();
