@@ -1,7 +1,7 @@
 // GridCast – the "live" layer: from a trained model and the meter history to everything the dashboard needs about the PRESENT and the FUTURE:
 // the 7-day forecast with ranges, this month so far + projection, upcoming peak risk, and the planning windows used by What-if / Savings.
 import { makeTimeline, peakMask, mdMaskFor, monthlyBills, exceedProb } from './engine.js';
-import { forecastPath, rangeFor, typicalProfile, bucketOf, hourOf, dowOf, msOf, H_STEPS } from './forecast.js';
+import { forecastPath, rangeFor, typicalProfile, profValue, bucketOf, hourOf, dowOf, msOf, H_STEPS } from './forecast.js';
 
 const H = 3.6e6;
 
@@ -14,8 +14,8 @@ function monthWindow(startMs, O, anchorMs) {
 export function buildLive({ y, startMs, O, model, tariff, marginPct = 3 }) {
   const fc = forecastPath(model, y, startMs, O, H_STEPS), lo = new Float64Array(H_STEPS), hi = new Float64Array(H_STEPS);
   for (let k = 1; k <= H_STEPS; k++) { const [l, h] = rangeFor(model, k, fc[k - 1]); lo[k - 1] = Math.max(0, l); hi[k - 1] = h; }
-  const prof = typicalProfile(y, O, startMs, 4), nextMs = msOf(startMs, O + 1);
-  const profAt = (ms) => { const t = Math.round((ms - startMs) / H); return prof[dowOf(startMs, t) * 24 + hourOf(startMs, t)]; };
+  const prof = typicalProfile(y, O, startMs, 4, model.offDays), nextMs = msOf(startMs, O + 1);
+  const profAt = (ms) => profValue(prof, startMs, Math.round((ms - startMs) / H), model.offDays);
 
   // ---- the billing month that contains the next hour: actual so far + forecast + typical week for the rest
   const w = monthWindow(startMs, O, nextMs), tl = makeTimeline(w.ms0, w.days), N = tl.N, kw = new Float64Array(N), src = new Uint8Array(N);   // src: 0 = measured, 1 = forecast, 2 = typical-week projection, 3 = filled-in gap

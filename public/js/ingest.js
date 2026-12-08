@@ -21,7 +21,11 @@ export function parseCSV(text, maxRows = Infinity) {
     }
     row.push(field); if (row.length > 1 || row[0].trim() !== '') rows.push(row);
   }
-  return { delim, rows };
+  // exports often start with title / meter-info lines that have fewer columns than the table: skip them
+  const freq = new Map(); for (const r of rows.slice(0, 60)) freq.set(r.length, (freq.get(r.length) || 0) + 1);
+  const modal = [...freq.entries()].sort((x, y) => y[1] - x[1] || y[0] - x[0])[0]?.[0] || 1; let skipped = 0;
+  while (rows.length > 1 && rows[0].length < modal && skipped < 30) { rows.shift(); skipped++; }
+  return { delim, rows, skippedLines: skipped };
 }
 
 const num = (s) => { if (s == null) return NaN; const t = String(s).trim().replace(/\s/g, ''); if (t === '' || /^(nan|null|na|n\/a|-)$/i.test(t)) return NaN; const v = Number(t.includes(',') && !t.includes('.') ? t.replace(',', '.') : t.replace(/,/g, '')); return Number.isFinite(v) ? v : NaN; };
@@ -110,12 +114,18 @@ export function cleanSeries(y0, startMs) {
   const med = medianOf(y.filter((v) => v === v && v > 0)); 
   for (let i = 0; i < n; i++) if (y[i] === 0 && med > 5) { y[i] = NaN; rep.zeros++; }                      // exact zeros in a building that normally draws power = meter dropout
   for (let i = 0; i < n;) { let j = i; while (j + 1 < n && y[j + 1] === y[i] && y[i] === y[i]) j++; if (j - i + 1 >= 48) { for (let k = i; k <= j; k++) y[k] = NaN; rep.flatline += j - i + 1; } i = j + 1; }   // stuck meter
-  const w = 84;                                                                                          // spikes: robust rolling median ± 8 MAD (a week window)
-  const flag = [];
+  // spikes: a reading is compared with the SAME hour of the week in neighbouring weeks (an office's daytime peak is normal, its night level is not a yardstick),
+  // and only an ISOLATED jump counts — a whole holiday or a busy afternoon is behaviour, not a meter glitch.
+  const lags = [-504, -336, -168, 168, 336, 504], r = new Float64Array(n).fill(NaN), nb = new Float64Array(n).fill(NaN), absr = [];
   for (let i = 0; i < n; i++) {
-    if (!(y[i] === y[i])) continue; const lo = Math.max(0, i - w), hi = Math.min(n, i + w + 1), win = []; for (let k = lo; k < hi; k++) if (y[k] === y[k]) win.push(y[k]); if (win.length < 24) continue;
-    const m = medianOf(win), mad = medianOf(win.map((v) => Math.abs(v - m)));
-    if (Math.abs(y[i] - m) > 8 * 1.4826 * Math.max(mad, 0.02 * Math.abs(m), 1e-9) && Math.abs(y[i] - m) > 0.35 * Math.abs(m)) flag.push(i);
+    if (!(y[i] === y[i])) continue; const vals = [];
+    for (const l of lags) { const j = i + l; if (j >= 0 && j < n && y[j] === y[j]) vals.push(y[j]); }
+    if (vals.length >= 3) { const m = medianOf(vals); nb[i] = m; r[i] = y[i] - m; absr.push(Math.abs(r[i])); }
+  }
+  const scale = 1.4826 * (absr.length ? medianOf(absr) : 0), flag = [];
+  for (let i = 0; i < n; i++) {
+    if (!(r[i] === r[i])) continue; const dev = Math.abs(r[i]);
+    if (dev > Math.max(8 * scale, 0.5 * Math.abs(nb[i]), 1e-9) && !(i > 0 && Math.abs(r[i - 1]) >= 0.5 * dev) && !(i < n - 1 && Math.abs(r[i + 1]) >= 0.5 * dev)) flag.push(i);
   }
   for (const i of flag) { y[i] = NaN; rep.spikes++; }
   for (let i = 0; i < n;) {                                                                               // interpolate gaps of up to 6 hours

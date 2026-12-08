@@ -96,11 +96,24 @@ export const ashraePass = (m) => !!m && m.cv_rmse <= 30 && Math.abs(m.nmbe) <= 1
 const quantile = (arr, q) => { const a = Float64Array.from(arr).sort(); if (!a.length) return NaN; const i = (a.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i); return a[lo] + (a[hi] - a[lo]) * (i - lo); };
 
 // ---------------------------------------------------------------- typical week profile (for fall-backs and for projecting a full month)
-export function typicalProfile(y, endIdx, startMs, weeks = 4) {
-  const sum = new Float64Array(168), cnt = new Float64Array(168), lo = Math.max(0, endIdx - weeks * 168 + 1);
-  for (let t = lo; t <= endIdx; t++) { const v = y[t]; if (v === v) { const k = dowOf(startMs, t) * 24 + hourOf(startMs, t); sum[k] += v; cnt[k]++; } }
+export function typicalProfile(y, endIdx, startMs, weeks = 4, off = null) {
+  const sum = new Float64Array(168), cnt = new Float64Array(168), lo = Math.max(0, endIdx - weeks * 168 + 1), osum = new Float64Array(24), ocnt = new Float64Array(24);
+  const dows = off ? (Array.isArray(off) ? off : off.dows) : [];
+  for (let t = lo; t <= endIdx; t++) {
+    const v = y[t]; if (!(v === v)) continue; const dw = dowOf(startMs, t), hr = hourOf(startMs, t);
+    sum[dw * 24 + hr] += v; cnt[dw * 24 + hr]++;
+    if (off && isOff(off, dw, dayNumOf(startMs, t))) { osum[hr] += v; ocnt[hr]++; }
+  }
   let tot = 0, tc = 0; for (let k = 0; k < 168; k++) { tot += sum[k]; tc += cnt[k]; } const mean = tc ? tot / tc : 0;
-  return Float64Array.from(sum, (s, k) => (cnt[k] ? s / cnt[k] : mean));
+  const prof = Float64Array.from(sum, (s, k) => (cnt[k] ? s / cnt[k] : mean));
+  if (off && ocnt.every((c) => c >= 2)) prof.off = Float64Array.from(osum, (s, k) => s / ocnt[k]);     // average rest-day pattern, used for holidays that fall on a weekday
+  return prof;
+}
+/** Typical value for hour t: a declared holiday on a normal weekday follows the building's rest-day pattern. */
+export function profValue(prof, startMs, t, off) {
+  const dw = dowOf(startMs, t), hr = hourOf(startMs, t);
+  if (off && prof.off) { const dows = Array.isArray(off) ? off : off.dows; if (!dows.includes(dw) && isOff(off, dw, dayNumOf(startMs, t))) return prof.off[hr]; }
+  return prof[dw * 24 + hr];
 }
 
 // ---------------------------------------------------------------- baselines
@@ -114,7 +127,7 @@ function baselineValue(kind, y, t) {
 /** Multi-step forecast from origin O (y holds observed values up to and including O). Recursive: predictions feed later lags. */
 export function forecastPath(model, y, startMs, O, horizon = H_STEPS, offDays = model.offDays, raw = false) {
   const yy = new Float64Array(O + 1 + horizon).fill(NaN); yy.set(y.subarray(0, O + 1));
-  const prof = typicalProfile(yy, O, startMs, 4), out = new Float64Array(horizon), x1 = new Float64Array(FEATURES[1].length), x24 = new Float64Array(FEATURES[24].length);
+  const prof = typicalProfile(yy, O, startMs, 4, offDays), out = new Float64Array(horizon), x1 = new Float64Array(FEATURES[1].length), x24 = new Float64Array(FEATURES[24].length);
   for (let k = 1; k <= horizon; k++) {
     const t = O + k; let p = NaN;
     if (k <= model.h1Steps) {
@@ -123,10 +136,10 @@ export function forecastPath(model, y, startMs, O, horizon = H_STEPS, offDays = 
     if (!(p === p)) {
       if (featuresAt(yy, t, 24, startMs, offDays, x24)) p = model.H24.useModel ? predictEncoded(model.H24.model, 24, x24) : baselineValue(model.H24.baseline, yy, t);
     }
-    if (!(p === p)) p = prof[dowOf(startMs, t) * 24 + hourOf(startMs, t)];
+    if (!(p === p)) p = profValue(prof, startMs, t, offDays);
     p = Math.max(0, p); yy[t] = p; out[k - 1] = p;
   }
-  if (!raw && model.blend) for (let k = 1; k <= horizon; k++) { const w = model.blend[bucketOf(k)], t = O + k; if (w < 1) out[k - 1] = Math.max(0, w * out[k - 1] + (1 - w) * prof[dowOf(startMs, t) * 24 + hourOf(startMs, t)]); }
+  if (!raw && model.blend) for (let k = 1; k <= horizon; k++) { const w = model.blend[bucketOf(k)], t = O + k; if (w < 1) out[k - 1] = Math.max(0, w * out[k - 1] + (1 - w) * profValue(prof, startMs, t, offDays)); }
   return out;
 }
 
@@ -168,8 +181,8 @@ export function trainPipeline(y, startMs, opts = {}, onProgress = () => {}) {
     for (const hs of [1, 3, 6]) {
       const mod = mk(hs); let se = 0, c = 0; const A = BUCKETS.map(() => []), Pm = BUCKETS.map(() => []), Tm = BUCKETS.map(() => []);
       for (const O of origins) {
-        const path = forecastPath(mod, y, startMs, O, H_STEPS, offDays, true), prof = typicalProfile(y, O, startMs, 4);
-        for (let k = 1; k <= H_STEPS; k++) { const a = y[O + k]; if (!(a === a)) continue; const pr = path[k - 1], b = bucketOf(k); A[b].push(a); Pm[b].push(pr); Tm[b].push(prof[dowOf(startMs, O + k) * 24 + hourOf(startMs, O + k)]); if (k <= 48) { se += (a - pr) * (a - pr); c++; } }
+        const path = forecastPath(mod, y, startMs, O, H_STEPS, offDays, true), prof = typicalProfile(y, O, startMs, 4, offDays);
+        for (let k = 1; k <= H_STEPS; k++) { const a = y[O + k]; if (!(a === a)) continue; const pr = path[k - 1], b = bucketOf(k); A[b].push(a); Pm[b].push(pr); Tm[b].push(profValue(prof, startMs, O + k, offDays)); if (k <= 48) { se += (a - pr) * (a - pr); c++; } }
       }
       const score = c ? Math.sqrt(se / c) : Infinity;
       if (score < bestScore) { bestScore = score; h1Steps = hs; bt = { A, Pm, Tm }; }

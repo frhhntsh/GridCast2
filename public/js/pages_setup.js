@@ -28,7 +28,9 @@ async function onFile(file) {
 function readData() {
   W.error = ''; W.result = null;
   try {
-    const hrs = buildHourly(W.rows, W.opts), c = cleanSeries(hrs.y, hrs.startMs), sum = summarize(c.y, c.startMs);
+    const hrs = buildHourly(W.rows, W.opts), c = cleanSeries(hrs.y, hrs.startMs);
+    if (c.y.length < 48) { const r = c.report; throw new Error(`After removing impossible readings almost nothing was left (${r.zeros || 0} zeros, ${r.flatline || 0} hours of a frozen meter value, ${r.negative || 0} negative values, ${r.spikes || 0} spikes). This usually means a faulty meter or the wrong load column — please check the export.`); }
+    const sum = summarize(c.y, c.startMs);
     W.result = { ...hrs, cleaned: c, summary: sum };
     W.result.suggestedOff = suggestOffDays(c.y, c.startMs);
     if (sum.level !== 'insufficient') S.holidayCandidates = detectClosedDays(c.y, c.startMs, W.result.suggestedOff);
@@ -80,7 +82,7 @@ function resultCard() {
   const stale = s.ageDays > 2 ? `The last reading is ${Math.round(s.ageDays)} days old. GridCast forecasts forward from the last reading, so upload a fresh export to get an outlook for today.` : '';
   const items = [`Read ${nf(r.intervalMin === 60 ? s.hours : r.stats.usedRows)} ${r.intervalMin === 60 ? 'hourly' : r.intervalMin + '-minute'} readings → ${nf(s.hours)} hours (${fmtDate(s.startMs, true)} → ${fmtDate(s.endMs, true)}).`,
     `${nf(s.validDays)} days with usable data (${nf(s.completeness, 0)}% of the period); longest gap ${nf(s.longestGapHours)} h.`];
-  const fixed = [rep.zeros && `${rep.zeros} zero readings (treated as meter dropouts)`, rep.spikes && `${rep.spikes} extreme spikes removed`, rep.flatline && `${rep.flatline} hours of a frozen meter value removed`, rep.negative && `${rep.negative} negative values removed`, rep.interpolated && `${rep.interpolated} short gaps filled`].filter(Boolean);
+  const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, fixed = [rep.zeros && `${pl(rep.zeros, 'zero reading')} (treated as meter dropouts)`, rep.spikes && `${pl(rep.spikes, 'extreme spike')} removed`, rep.flatline && `${pl(rep.flatline, 'hour')} of a frozen meter value removed`, rep.negative && `${pl(rep.negative, 'negative value')} removed`, rep.interpolated && `${pl(rep.interpolated, 'short gap')} filled`].filter(Boolean);
   return h('div', { style: 'margin-top:18px' }, h('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, h('span', { class: 'sticker ' + lv[0] }, lv[1])),
     h('ul', { class: 'todo', style: 'margin-top:12px' }, items.map((x) => h('li', null, h('span', { class: 'n' }, '✓'), h('div', null, x)))),
     fixed.length ? h('p', { class: 'tiny', style: 'margin-top:8px' }, 'Cleaned: ' + fixed.join(' · ') + '.') : null,
