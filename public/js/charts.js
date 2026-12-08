@@ -7,6 +7,7 @@ C.defaults.font.family = "'Inter', system-ui, sans-serif";
 C.defaults.font.size = 12.5;
 C.defaults.color = COL.soft;
 C.defaults.animation = false;
+export const setChartAnimation = (on) => { C.defaults.animation = on ? { duration: 750, easing: 'easeOutCubic' } : false; };
 C.defaults.plugins.legend.labels.usePointStyle = true;
 C.defaults.plugins.legend.labels.boxWidth = 8;
 C.defaults.plugins.legend.labels.boxHeight = 8;

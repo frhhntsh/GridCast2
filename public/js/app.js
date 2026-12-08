@@ -1,7 +1,7 @@
 // GridCast.my – app shell: navigation, demo "present" controls, training strip, session restore.
 import { h, fmtDate, fmtHour, isoDate, LOGO_SVG } from './dom.js';
 import { S, MODES, restore, save, useDemo, startTraining, recompute, advance, demoWindow, setPresent, clearSaved } from './store.js';
-import { destroyCharts, runMount } from './charts.js';
+import { destroyCharts, runMount, setChartAnimation } from './charts.js';
 import { hooks, simBadge } from './ui.js';
 import { pageSetup } from './pages_setup.js';
 import { pageNow, pageForecast } from './pages_forecast.js';
@@ -12,6 +12,24 @@ const PAGES = { setup: ['Setup', pageSetup], now: ['Now', pageNow], forecast: ['
 const NEEDS_MODEL = new Set(['now', 'forecast', 'usage', 'bills', 'whatif', 'savings']);
 const $ = (s) => document.querySelector(s);
 const H = 3.6e6;
+const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let enter = true, wasGate = false;           // animate when a page is opened (or the first results appear), never while sliders are being dragged
+
+/** Staggered fade-up for the page's main blocks, and a short count-up for the big headline numbers. */
+function playEntrance(root) {
+  if (REDUCED) return;
+  const sel = '.hero, .card, .saving, .sec, .pick, .lever, .strip, .callout, h1', all = [...root.querySelectorAll(sel)];
+  const top = all.filter((el) => !all.some((o) => o !== el && o.contains(el)));
+  top.forEach((el, i) => { el.classList.add('reveal'); el.style.animationDelay = Math.min(i, 9) * 55 + 'ms'; });
+  root.querySelectorAll('.hero-num, .stat-big').forEach((el) => {
+    const t = el.firstChild; if (!t || t.nodeType !== 3 || el.childNodes.length > 2) return;
+    const m = t.nodeValue.match(/^(\D*?)(\d[\d,]*(?:\.\d+)?)(\D*)$/); if (!m) return;
+    const final = t.nodeValue, target = parseFloat(m[2].replace(/,/g, '')), dec = (m[2].split('.')[1] || '').length; if (!isFinite(target) || target === 0) return;
+    const t0 = performance.now(), dur = 850;
+    const step = (now) => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3); t.nodeValue = k >= 1 ? final : m[1] + (target * e).toLocaleString('en-MY', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + m[3]; if (k < 1) requestAnimationFrame(step); };
+    t.nodeValue = m[1] + (0).toLocaleString('en-MY', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + m[3]; requestAnimationFrame(step);
+  });
+}
 
 hooks.toast = (msg) => { document.querySelectorAll('.toast').forEach((n) => n.remove()); const t = h('div', { class: 'toast' }, msg); document.body.append(t); setTimeout(() => t.remove(), 4200); };
 
@@ -46,8 +64,7 @@ function trainStrip() {
 }
 
 function footer() {
-  return h('footer', null, h('div', { class: 'wrap' }, h('b', null, 'GridCast.my'), ' — AI load forecasting & demand-response decision support for Malaysian commercial buildings. A Final Year Project, Universiti Putra Malaysia.',
-    h('br'), 'Forecasts are estimates with a stated range. Tariff: TNB RP4 (from 1 Jul 2025). GridCast gives advice only and never switches equipment.'));
+  return h('footer', null, h('div', { class: 'wrap' }, h('b', null, 'GridCast.my'), ' — AI load forecasting & demand-response decision support for Malaysian commercial buildings. Forecasts are estimates with a stated range. Tariff: TNB RP4 (from 1 Jul 2025). GridCast gives advice only and never switches equipment.'));
 }
 
 function gate() {   // pages that need a trained model
@@ -60,14 +77,19 @@ function gate() {   // pages that need a trained model
 function render(progressOnly) {
   if (progressOnly) { const m = S.modelState; document.querySelectorAll('.progress > span').forEach((b) => { b.style.width = Math.round(m.p * 100) + '%'; }); document.querySelectorAll('.strip .tiny').forEach((t) => { t.textContent = `${Math.round(m.p * 100)}% · ${m.label}`; }); return; }
   destroyCharts();
+  document.body.classList.toggle('training', S.modelState.state === 'training');      // the trainer needs the CPU: no continuous animation meanwhile
   if (S.model && S.data) recompute();
+  const gated = NEEDS_MODEL.has(S.page) && !S.live; if (wasGate && !gated) enter = true; wasGate = gated;
+  setChartAnimation(enter && !REDUCED);
   const [, fn] = PAGES[S.page]; let body;
   try { body = NEEDS_MODEL.has(S.page) && !S.live ? gate() : fn(); } catch (e) { console.error(e); body = h('div', { class: 'card errcard' }, h('h2', null, 'Something went wrong on this page'), h('p', { class: 'muted' }, String(e.message || e)), h('button', { class: 'btn small', onclick: () => hooks.go('setup') }, 'Back to Setup')); }
   $('#app').replaceChildren(header(), demoBar() || document.createComment(''), trainStrip() || document.createComment(''), h('main', null, h('div', { class: 'wrap' }, body)), footer());
   runMount();
+  if (enter) playEntrance($('main'));
+  enter = false;
 }
 hooks.rerender = render;
-hooks.go = (p) => { S.page = p; render(); window.scrollTo({ top: 0 }); };
+hooks.go = (p) => { S.page = p; enter = true; window.scrollTo({ top: 0, behavior: 'instant' }); render(); window.scrollTo({ top: 0, behavior: 'instant' }); };
 
 async function boot() {
   // http://localhost:8000/?fresh  → forget any saved building and start on the Setup page (used by the launchers, so a presentation always starts clean).
