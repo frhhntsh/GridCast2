@@ -202,3 +202,12 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 
 .errcard { max-width: 640px; margin: 80px auto; }
 
 .top-inner { flex-wrap: wrap; row-gap: 8px; } .who, .who span { white-space: nowrap; } .nav button { padding: 8px 13px; }
+
+/* setup / training */
+.drop { border: 2px dashed rgba(107,78,230,.5); border-radius: 20px; padding: 22px 24px; background: repeating-linear-gradient(135deg, rgba(255,255,255,.6) 0 10px, rgba(255,255,255,.3) 10px 20px), var(--lilac); }
+.drop input[type=file] { font: inherit; max-width: 100%; }
+.progress { height: 12px; border-radius: 99px; background: var(--lilac); border: 1.5px solid var(--line); overflow: hidden; }
+.progress > span { display: block; height: 100%; background: linear-gradient(90deg, var(--orange), var(--purple)); transition: width .25s; }
+.strip { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: var(--paper); border: 1.8px solid var(--ink); border-radius: 16px; padding: 10px 16px; margin: 8px 0; box-shadow: 3px 3px 0 var(--ink); }
+.bad-callout { background: #FFE3EC; border-color: rgba(224,56,107,.5); } .bad-callout::before { content: '!'; color: var(--alert); font-weight: 800; left: 22px; }
+.btn[disabled] { opacity: .5; cursor: not-allowed; box-shadow: 3px 3px 0 var(--line); }

@@ -37,28 +37,26 @@ export const TARIFF_PRESETS = {
 // ---------------------------------------------------------------------------
 // TIMELINE  – the demo year has 8,760 hourly intervals starting Fri 1 Jan 2021 00:00
 // ---------------------------------------------------------------------------
-export function buildTimeline() {
-  const N = 8760;
-  const hour = new Uint8Array(N), dow = new Uint8Array(N), day = new Uint16Array(N), month = new Uint8Array(N);
-  const monthStartDay = [];
-  let acc = 0;
-  DAYS_IN_MONTH_2021.forEach((d) => { monthStartDay.push(acc); acc += d; });
-  for (let i = 0; i < N; i++) {
-    const d = Math.floor(i / 24);
-    hour[i] = i % 24;
-    day[i] = d;
-    dow[i] = (4 + d) % 7; // 1 Jan 2021 was a Friday (Mon = 0)
-    let m = 11;
-    while (monthStartDay[m] > d) m--;
-    month[i] = m;
+/** Generic hourly timeline for any window that starts at midnight: nDays days from startMs (naive local time stored as UTC). Groups = calendar months inside the window. */
+export function makeTimeline(startMs, nDays) {
+  const N = nDays * 24, hour = new Uint8Array(N), dow = new Uint8Array(N), day = new Uint16Array(N), month = new Uint8Array(N);
+  const monthStartDay = [], daysInMonth = [], monthKey = []; let cur = -1, last = '';
+  for (let d = 0; d < nDays; d++) {
+    const dt = new Date(startMs + d * 864e5), key = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+    if (key !== last) { monthStartDay.push(d); daysInMonth.push(0); monthKey.push(key); cur++; last = key; }
+    daysInMonth[cur]++;
+    const wd = (dt.getUTCDay() + 6) % 7;
+    for (let k = 0; k < 24; k++) { const i = d * 24 + k; hour[i] = k; dow[i] = wd; day[i] = d; month[i] = cur; }
   }
-  return { N, hour, dow, day, month, monthStartDay, daysInMonth: DAYS_IN_MONTH_2021 };
+  return { N, nDays, nMonths: cur + 1, hour, dow, day, month, monthStartDay, daysInMonth, monthKey, startMs };
 }
+/** The fixed 2021 demo-year timeline used by the Python cross-checks. */
+export function buildTimeline() { return makeTimeline(Date.UTC(2021, 0, 1), 365); }
 
 export function peakMask(tl, t) {
-  const m = new Uint8Array(tl.N);
+  const m = new Uint8Array(tl.N), hol = t.offDates && t.offDates.length ? new Set(t.offDates) : null, dn0 = tl.startMs != null ? Math.floor(tl.startMs / 864e5) : 0;
   for (let i = 0; i < tl.N; i++) {
-    m[i] = tl.hour[i] >= t.peakStart && tl.hour[i] < t.peakEnd && !t.offDays.includes(tl.dow[i]) ? 1 : 0;
+    m[i] = tl.hour[i] >= t.peakStart && tl.hour[i] < t.peakEnd && !t.offDays.includes(tl.dow[i]) && !(hol && hol.has(dn0 + tl.day[i])) ? 1 : 0;   // public holidays are off-peak all day
   }
   return m;
 }
@@ -73,7 +71,7 @@ export function mdMaskFor(tl, t, pmask) {
 // ---------------------------------------------------------------------------
 export function monthlyBills(loadKw, tl, pmask, mdmask, t) {
   const out = [];
-  for (let m = 0; m < 12; m++) {
+  for (let m = 0; m < tl.nMonths; m++) {
     let peakKwh = 0, offKwh = 0, mdKw = 0;
     const s = tl.monthStartDay[m] * 24, e = s + tl.daysInMonth[m] * 24;
     for (let i = s; i < e; i++) {
@@ -82,6 +80,7 @@ export function monthlyBills(loadKw, tl, pmask, mdmask, t) {
     }
     const energy = peakKwh * t.energyPeak + offKwh * t.energyOff;
     const afa = (peakKwh + offKwh) * (t.afaSen / 100);
+    mdKw *= 1 + (t.mdUplift || 0) / 100;                       // TNB bills the highest 30-minute average; hourly data under-reads it
     const capacity = mdKw * t.capacity;
     const network = mdKw * t.network;
     const sub = energy + afa + capacity + network + t.retail;
@@ -134,23 +133,24 @@ function fillDay(day, mask, energyKwh, maxKw, ceiling) {
 }
 
 /** strategy: 'shift' | 'curtail' | 'cap' */
-export function applyDR(loadKw, tl, pmask, mdmask, strategy, p) {
+export function applyDR(loadKw, tl, pmask, mdmask, strategy, p, from = 0) {
   const out = Float64Array.from(loadKw);
   const stats = { shavedKwh: 0, recoveredKwh: 0, unrecoveredKwh: 0 };
   let flat = true;
   for (let i = 0; i < tl.N; i++) if (!mdmask[i]) { flat = false; break; }
   const mdRef = [];
-  for (let m = 0; m < 12; m++) {
+  for (let m = 0; m < tl.nMonths; m++) {
     let mx = 0;
     const s = tl.monthStartDay[m] * 24, e = s + tl.daysInMonth[m] * 24;
     for (let i = s; i < e; i++) if (mdmask[i] && loadKw[i] > mx) mx = loadKw[i];
     mdRef.push(mx);
   }
   const ones = new Uint8Array(24).fill(1);
-  for (let d = 0; d < 365; d++) {
+  for (let d = 0; d < tl.nDays; d++) {
     const s = d * 24;
+    if (s + 24 <= from) continue;                                  // the whole day is in the past: nothing can be changed
     const pm = pmask.subarray(s, s + 24);
-    const shaveOk = flat ? ones : pm;
+    const shaveOk0 = flat ? ones : pm, shaveOk = from > s ? Uint8Array.from(shaveOk0, (v, k) => (s + k >= from ? v : 0)) : shaveOk0;
     let any = false;
     for (let k = 0; k < 24; k++) if (shaveOk[k]) { any = true; break; }
     if (!any) continue;
@@ -171,7 +171,7 @@ export function applyDR(loadKw, tl, pmask, mdmask, strategy, p) {
       let ceil = 0;
       for (let k = 0; k < 24; k++) {
         after[k] = day[k] - red[k];
-        fillOk[k] = flat ? (red[k] === 0 ? 1 : 0) : (pm[k] ? 0 : 1);
+        fillOk[k] = s + k < from ? 0 : (flat ? (red[k] === 0 ? 1 : 0) : (pm[k] ? 0 : 1));
         if (flat) { if (after[k] > ceil) ceil = after[k]; } else if (day[k] > ceil) ceil = day[k];
       }
       add = fillDay(after, fillOk, need, p.flexKw, ceil);
@@ -275,7 +275,7 @@ export function applyScenario(loadKw, tl, o) {
   const out = Float64Array.from(loadKw);
   const cut = o.cutPct / 100, share = o.acShare / 100;
   let saved = 0, back = 0, days = 0;
-  for (let d = 0; d < 365; d++) {
+  for (let d = 0; d < tl.nDays; d++) {
     const s = d * 24;
     if (o.weekdaysOnly && tl.dow[s] >= 5) continue;
     let dayS = 0;
@@ -317,17 +317,17 @@ export function indoorProfile(wx, tl, dayIdx, o) {
 // energy coming back afterwards (rebound / deferred use). Only 'hvac' has a comfort (room-temperature) effect.
 // lever: {id, type, on, share (% of load), cut (% of that share), start, end, backPct, spread}
 // ---------------------------------------------------------------------------
-export function applyLevers(loadKw, tl, levers, weekdaysOnly) {
+export function applyLevers(loadKw, tl, levers, weekdaysOnly, from = 0) {
   const out = Float64Array.from(loadKw), per = {};
   for (const L of levers) {
     if (!L.on || L.cut <= 0 || L.share <= 0) continue;
     const f = (L.share / 100) * (L.cut / 100);
     let saved = 0, back = 0;
-    for (let d = 0; d < 365; d++) {
+    for (let d = 0; d < tl.nDays; d++) {
       const s = d * 24;
       if (weekdaysOnly && tl.dow[s] >= 5) continue;
       let dayS = 0;
-      for (let h = L.start; h < L.end; h++) { const r = loadKw[s + h] * f; out[s + h] -= r; dayS += r; }
+      for (let h = L.start; h < L.end; h++) { if (s + h < from) continue; const r = loadKw[s + h] * f; out[s + h] -= r; dayS += r; }
       if (dayS <= 0) continue;
       saved += dayS;
       if (L.backPct > 0 && L.spread > 0) {
