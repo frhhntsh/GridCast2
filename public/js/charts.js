@@ -1,9 +1,9 @@
-// Chart.js helpers + three small plugins that give the charts a hand-drawn, annotated feel.
+// Chart.js helpers + small plugins for peak bands, reference lines and highlighted windows.
 const C = window.Chart;
-export const COL = { ink: '#261A47', soft: '#62597F', purple: '#6B4EE6', orange: '#FF7A2F', orangeDeep: '#E8590C', sky: '#7CC7EE', skyDeep: '#3FA3DB',
-  peach: 'rgba(255,122,47,.14)', ok: '#1FA38A', alert: '#E0386B', grid: 'rgba(38,26,71,.08)', lilac: '#E8E2FC' };
+export const COL = { ink: '#14201F', soft: '#4F5C5A', teal: '#0F766E', tealDeep: '#0B5C56', tealLight: '#5FBDB0', purple: '#5B6B73', orange: '#C58426', orangeDeep: '#A06815',
+  sky: '#9CC5BE', skyDeep: '#5E9F98', peach: 'rgba(201,138,27,.13)', ok: '#0F8F83', alert: '#BF4A2F', grid: 'rgba(20,32,31,.07)', lilac: '#E8E0CF', sand: '#D9CFB8' };
 
-C.defaults.font.family = "'Figtree', system-ui, sans-serif";
+C.defaults.font.family = "'Inter', system-ui, sans-serif";
 C.defaults.font.size = 12.5;
 C.defaults.color = COL.soft;
 C.defaults.animation = false;
@@ -23,8 +23,8 @@ const peakBands = {
       ctx.fillRect(x0, chartArea.top, x1 - x0, chartArea.bottom - chartArea.top);
     }
     if (opts.label && opts.ranges[0]) {
-      ctx.fillStyle = COL.orangeDeep; ctx.font = "700 17px 'Caveat', cursive";
-      const [a] = opts.ranges[0]; ctx.fillText(opts.label, Math.max(chartArea.left, x.getPixelForValue(a) - step / 2) + 8, chartArea.top + 17);
+      ctx.fillStyle = COL.orangeDeep; ctx.font = "600 11.5px 'Inter', sans-serif";
+      const [a] = opts.ranges[0]; ctx.fillText(opts.label, Math.max(chartArea.left, x.getPixelForValue(a) - step / 2) + 8, chartArea.top + 15);
     }
     ctx.restore();
   },
@@ -35,10 +35,10 @@ const hline = {
     if (!opts || opts.y == null || isNaN(opts.y)) return;
     const { ctx, chartArea, scales } = chart, y = scales.y.getPixelForValue(opts.y);
     if (y < chartArea.top || y > chartArea.bottom) return;
-    ctx.save(); ctx.strokeStyle = opts.color || COL.alert; ctx.lineWidth = 2; ctx.setLineDash([7, 5]);
+    ctx.save(); ctx.strokeStyle = opts.color || COL.alert; ctx.lineWidth = 1.6; ctx.setLineDash([6, 5]);
     ctx.beginPath(); ctx.moveTo(chartArea.left, y); ctx.lineTo(chartArea.right, y); ctx.stroke();
-    ctx.setLineDash([]); ctx.fillStyle = opts.color || COL.alert; ctx.font = "700 18px 'Caveat', cursive"; ctx.textAlign = 'right';
-    ctx.fillText(opts.label || '', chartArea.right - 44, y - 6); ctx.restore();
+    ctx.setLineDash([]); ctx.fillStyle = opts.color || COL.alert; ctx.font = "600 11.5px 'Inter', sans-serif"; ctx.textAlign = 'right';
+    ctx.fillText(opts.label || '', chartArea.right - 8, y - 6); ctx.restore();
   },
 };
 const notes = {
@@ -50,7 +50,7 @@ const notes = {
       const px = scales.x.getPixelForValue(n.i), py = scales.y.getPixelForValue(n.v);
       let tx = px + (n.dx || -90), ty = py + (n.dy || -46);
       tx = Math.min(Math.max(tx, chartArea.left + 4), chartArea.right - 130); ty = Math.min(Math.max(ty, chartArea.top + 16), chartArea.bottom - 6);
-      ctx.save(); ctx.fillStyle = n.color || COL.orangeDeep; ctx.strokeStyle = n.color || COL.orangeDeep; ctx.lineWidth = 1.8; ctx.font = "700 20px 'Caveat', cursive"; ctx.textAlign = 'left';
+      ctx.save(); ctx.fillStyle = n.color || COL.orangeDeep; ctx.strokeStyle = n.color || COL.orangeDeep; ctx.lineWidth = 1.8; ctx.font = "600 12px 'Inter', sans-serif"; ctx.textAlign = 'left';
       ctx.fillText(n.text, tx, ty);
       const w = ctx.measureText(n.text).width, sx = tx + w / 2, sy = ty + (ty < py ? 6 : -18);
       ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo((sx + px) / 2 + 12, (sy + py) / 2 - 6, px - (px > sx ? 7 : -7), py - (py > sy ? 8 : -8)); ctx.stroke();
@@ -64,11 +64,11 @@ const windowBand = {
     if (!opts || !opts.ranges || !opts.ranges.length) return;
     const { ctx, chartArea, scales } = chart, x = scales.x;
     const step = x.getPixelForValue(1) - x.getPixelForValue(0);
-    ctx.save(); ctx.fillStyle = opts.color || 'rgba(107,78,230,.16)';
+    ctx.save(); ctx.fillStyle = opts.color || 'rgba(15,118,110,.14)';
     for (const [a, b] of opts.ranges) {
       const x0 = Math.max(chartArea.left, x.getPixelForValue(a) - step / 2), x1 = Math.min(chartArea.right, x.getPixelForValue(b) + step / 2);
       ctx.fillRect(x0, chartArea.top, x1 - x0, chartArea.bottom - chartArea.top);
-      if (opts.label) { ctx.fillStyle = '#3D2B94'; ctx.font = "700 17px 'Caveat', cursive"; ctx.fillText(opts.label, x0 + 6, chartArea.bottom - 8); ctx.fillStyle = opts.color || 'rgba(107,78,230,.16)'; }
+      if (opts.label) { ctx.fillStyle = '#0B5C56'; ctx.font = "600 11.5px 'Inter', sans-serif"; ctx.fillText(opts.label, x0 + 6, chartArea.bottom - 8); ctx.fillStyle = opts.color || 'rgba(15,118,110,.14)'; }
     }
     ctx.restore();
   },
@@ -84,7 +84,7 @@ export function runMount() { while (mountQueue.length) mountQueue.shift()(); }
 export function make(canvas, type, data, options = {}) {
   const base = {
     responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
-    plugins: { legend: { position: 'top', align: 'start' }, tooltip: { backgroundColor: '#261A47', titleFont: { family: 'Figtree', weight: '700' }, padding: 10, cornerRadius: 10 } },
+    plugins: { legend: { position: 'top', align: 'start' }, tooltip: { backgroundColor: 'rgba(20,32,31,.92)', titleFont: { family: 'Inter', weight: '600' }, bodyFont: { family: 'Inter' }, padding: 11, cornerRadius: 12, boxPadding: 4 } },
     scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12 } }, y: { grid: { color: COL.grid }, border: { display: false } } },
   };
   const merge = (a, b) => { for (const k of Object.keys(b)) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object') merge(a[k], b[k]); else a[k] = b[k]; } return a; };

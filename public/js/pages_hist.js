@@ -34,13 +34,13 @@ export function pageUsage() {
     let peakKwh = 0; for (let j = 0; j < 24; j++) if (pm[a0 + j] && a[j] === a[j]) peakKwh += a[j];
     const { box, canvas } = chartBox('tall'); afterMount(() => make(canvas, 'bar', { labels: Array.from({ length: 24 }, (_, j) => fmtHour(j).replace('\u00A0', ' ')), datasets: [{ label: 'Used', data: a.map((v) => (v === v ? Math.round(v) : null)), backgroundColor: a.map((_, j) => (pm[a0 + j] ? COL.orange : COL.sky)), borderRadius: 7, borderSkipped: false }] }, { plugins: { legend: { display: false } }, scales: { y: { title: { display: true, text: 'kW' }, beginAtZero: true } } }));
     body = h('div', null, h('div', { class: 'grid g3' }, stat('Energy used', `${nf(tot)} kWh`, `${nf(tot ? (peakKwh / tot) * 100 : 0)}% during peak-rate hours`), stat('Highest demand', kw(a[pk]), `around ${fmtHour(pk)}`, 'peach'), stat('Lowest demand', kw(a[lo]), `around ${fmtHour(lo)}`, 'sky')),
-      section('Hour by hour', 'Orange bars are peak-rate hours, blue bars are off-peak.'), card('', box));
+      section('Hour by hour', 'Amber bars are peak-rate hours, teal-grey bars are off-peak.'), card('', box));
   } else {
     const kwh = [], peaks = []; for (const d of days) { let e = 0, mx = 0; for (let j = 0; j < 24; j++) { const v = k[d * 24 + j]; if (v === v) { e += v; if (md[d * 24 + j] && v > mx) mx = v; } } kwh.push(e); peaks.push(mx); }
     const tot = kwh.reduce((x, y) => x + y, 0), top = kwh.indexOf(Math.max(...kwh)), { box, canvas } = chartBox();
-    afterMount(() => make(canvas, 'bar', { labels: days.map((d) => String(d - s0 + 1)), datasets: [{ label: 'Energy per day (kWh)', data: kwh.map(Math.round), backgroundColor: kwh.map((_, i) => (i === top ? COL.purple : COL.orange)), borderRadius: 7, borderSkipped: false }] }, { plugins: { legend: { display: false } }, scales: { y: { title: { display: true, text: 'kWh' }, beginAtZero: true } } }));
+    afterMount(() => make(canvas, 'bar', { labels: days.map((d) => String(d - s0 + 1)), datasets: [{ label: 'Energy per day (kWh)', data: kwh.map(Math.round), backgroundColor: kwh.map((_, i) => (i === top ? COL.orange : COL.tealLight)), borderRadius: 7, borderSkipped: false }] }, { plugins: { legend: { display: false } }, scales: { y: { title: { display: true, text: 'kWh' }, beginAtZero: true } } }));
     body = h('div', null, h('div', { class: 'grid g3' }, stat('Energy used', `${nf(tot)} kWh`, `${days.length} days with data`), stat('Average per day', `${nf(tot / days.length)} kWh`, ''), stat('Highest demand', kw(Math.max(...peaks)), `on day ${days[peaks.indexOf(Math.max(...peaks))] - s0 + 1}`, 'peach')),
-      section('Day by day', 'One bar per day; the purple bar is the busiest.'), card('', box));
+      section('Day by day', 'One bar per day; the amber bar is the busiest.'), card('', box));
   }
   return h('div', null, section('Your usage', 'What your building has actually used.', S.mode === MODES.demo ? simBadge() : null), controls, body);
 }
@@ -48,7 +48,7 @@ export function pageUsage() {
 // ---------------------------------------------------------------- BILLS
 export function pageBills() {
   const L = S.live, t = L.tariff, c = L.cur, P = c.bills.projected, D = c.bills.toDate, label = ym(c.label);
-  const money = [['Energy', P.energy + P.afa, COL.sky], ['Peak charge', P.md, COL.orange], ['Fixed + other', P.retail + P.other, '#B9A8F5']];
+  const money = [['Energy', P.energy + P.afa, COL.sky], ['Peak charge', P.md, COL.orange], ['Fixed + other', P.retail + P.other, '#CFC6B0']];
   const hero = h('div', { class: 'hero' }, h('div', { class: 'label' }, `${label.long} · projected bill`), h('div', { class: 'hero-num', style: 'font-size:clamp(54px,7vw,84px)' }, rm(P.total)),
     h('span', { class: 'sticker info' }, `${rm(D.total)} so far`), h('p', { class: 'msg', html: `<b>${nf((P.md / P.total) * 100)}%</b> of this bill is the <b>peak charge</b>, set by your single highest half-hour of the month — ${isNaN(c.mdSoFar) ? 'not yet reached' : `<b>${kw(c.mdSoFar)}</b> so far, projected <b>${kw(P.mdKw)}</b>`}.` }));
   const bar = card('', h('h3', null, 'Where the money goes (projected)'), h('div', { class: 'moneybar' }, money.map(([, v, col]) => h('span', { style: `width:${Math.max((v / P.total) * 100, 0.5)}%;background:${col}` }))), h('div', { class: 'legend' }, money.map(([l, v, col]) => h('span', null, h('i', { style: `background:${col}` }), `${l} ${rm(v)}`))),
@@ -69,7 +69,7 @@ export function pageBills() {
   let histCard = null;
   if (past.length) {
     const { box, canvas } = chartBox();
-    afterMount(() => make(canvas, 'bar', { labels: past.map((x) => ym(x.key).short), datasets: [{ label: 'Energy + fuel adj.', data: past.map((x) => Math.round(x.b.energy + x.b.afa)), backgroundColor: COL.sky, stack: 's', borderRadius: 4 }, { label: 'Peak charge', data: past.map((x) => Math.round(x.b.md)), backgroundColor: COL.orange, stack: 's', borderRadius: 4 }, { label: 'Fixed + other', data: past.map((x) => Math.round(x.b.retail + x.b.other)), backgroundColor: '#B9A8F5', stack: 's', borderRadius: 4 }] }, { scales: { x: { stacked: true }, y: { stacked: true, title: { display: true, text: 'RM' } } } }));
+    afterMount(() => make(canvas, 'bar', { labels: past.map((x) => ym(x.key).short), datasets: [{ label: 'Energy + fuel adj.', data: past.map((x) => Math.round(x.b.energy + x.b.afa)), backgroundColor: COL.sky, stack: 's', borderRadius: 4 }, { label: 'Peak charge', data: past.map((x) => Math.round(x.b.md)), backgroundColor: COL.orange, stack: 's', borderRadius: 4 }, { label: 'Fixed + other', data: past.map((x) => Math.round(x.b.retail + x.b.other)), backgroundColor: '#CFC6B0', stack: 's', borderRadius: 4 }] }, { scales: { x: { stacked: true }, y: { stacked: true, title: { display: true, text: 'RM' } } } }));
     const dl = () => csvDownload('gridcast_past_bills.csv', [['Month', 'kWh', 'Highest demand kW', 'Energy RM', 'Peak charge RM', 'Total RM'], ...past.map((x) => [ym(x.key).long, x.b.kwh, x.b.mdKw, x.b.energy + x.b.afa, x.b.md, x.b.total])]);
     histCard = h('div', null, section('Past months', 'Calculated from your meter data under your current tariff settings (months with at least 95% of readings).'), card('', box), h('div', { style: 'margin-top:12px' }, h('button', { class: 'btn ghost small', onclick: dl }, 'Download as CSV')));
   }

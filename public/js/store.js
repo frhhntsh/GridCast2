@@ -45,6 +45,8 @@ export function save() {
     return true;
   } catch (e) { return false; }
 }
+/** Forget the saved building without reloading (used by the "?fresh" start-up option). */
+export function clearSaved() { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } }
 export function resetAll() { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } location.reload(); }
 
 const num = (v, lo, hi, d) => (typeof v === 'number' && isFinite(v) && v >= lo && v <= hi ? v : d);

@@ -1,15 +1,14 @@
 // GridCast.my – app shell: navigation, demo "present" controls, training strip, session restore.
 import { h, fmtDate, fmtHour, isoDate, LOGO_SVG } from './dom.js';
-import { S, MODES, restore, save, useDemo, startTraining, recompute, advance, demoWindow, setPresent } from './store.js';
+import { S, MODES, restore, save, useDemo, startTraining, recompute, advance, demoWindow, setPresent, clearSaved } from './store.js';
 import { destroyCharts, runMount } from './charts.js';
 import { hooks, simBadge } from './ui.js';
 import { pageSetup } from './pages_setup.js';
 import { pageNow, pageForecast } from './pages_forecast.js';
 import { pageUsage, pageBills } from './pages_hist.js';
 import { pageWhatIf, pageSavings } from './pages_plan.js';
-import { pageModel } from './pages_model.js';
 
-const PAGES = { setup: ['Setup', pageSetup], now: ['Now', pageNow], forecast: ['Forecast', pageForecast], usage: ['Usage', pageUsage], bills: ['Bills', pageBills], whatif: ['What-if', pageWhatIf], savings: ['Savings', pageSavings], model: ['Model & evidence', pageModel] };
+const PAGES = { setup: ['Setup', pageSetup], now: ['Now', pageNow], forecast: ['Forecast', pageForecast], usage: ['Usage', pageUsage], bills: ['Bills', pageBills], whatif: ['What-if', pageWhatIf], savings: ['Savings', pageSavings] };
 const NEEDS_MODEL = new Set(['now', 'forecast', 'usage', 'bills', 'whatif', 'savings']);
 const $ = (s) => document.querySelector(s);
 const H = 3.6e6;
@@ -32,7 +31,7 @@ function demoBar() {
   const hr = h('select', null, Array.from({ length: 24 }, (_, k) => h('option', { value: k, selected: k === d.getUTCHours() }, fmtHour(k))));
   const apply = () => { if (!date.value) return; setPresent(`${date.value}T${String(hr.value).padStart(2, '0')}:00`); S.model = null; S.live = null; save(); startTraining(hooks.rerender); };
   return h('div', { class: 'wrap' }, h('div', { class: 'clock' },
-    h('div', { class: 'clock-tag' }, '⏱ demo present'),
+    h('div', { class: 'clock-tag' }, 'Demo present'),
     h('div', { class: 'clock-read' }, `${fmtDate(nowMs, true)} · ${fmtHour(d.getUTCHours())}`),
     h('label', null, 'Date', date), h('label', null, 'Hour', hr),
     h('button', { class: 'chipbtn accent', onclick: apply, title: 'Forget everything after this moment and learn again' }, 'Set present & re-train'),
@@ -71,9 +70,12 @@ hooks.rerender = render;
 hooks.go = (p) => { S.page = p; render(); window.scrollTo({ top: 0 }); };
 
 async function boot() {
+  // http://localhost:8000/?fresh  → forget any saved building and start on the Setup page (used by the launchers, so a presentation always starts clean).
+  // The marker is removed from the address straight away, so a later page reload keeps the building you set up.
+  if (new URLSearchParams(location.search).has('fresh')) { clearSaved(); history.replaceState(null, '', location.pathname); }
   const r = restore(); S.validation = null;
   fetch('data/validation.json?v=2').then((x) => (x.ok ? x.json() : null)).then((v) => { if (v && v.schema_version === 1) { S.validation = v; } }).catch(() => {});
-  try { await (document.fonts ? document.fonts.ready : Promise.resolve()); await Promise.all([document.fonts.load('700 20px Caveat'), document.fonts.load('600 20px Fraunces')]); } catch (e) { /* ignore */ }
+  try { await (document.fonts ? document.fonts.ready : Promise.resolve()); await document.fonts.load('600 20px Inter'); } catch (e) { /* ignore */ }
   if (r === 'demo') { try { const pend = S._pendingO; await useDemo(S.demoId); if (pend) S.O = Math.max(24 * 60, Math.min(pend, S.data.truth.length - 24 * 8)); } catch (e) { S.mode = null; S.data = null; } }
   S.page = S.data && S.settings.setupDone ? 'now' : 'setup'; render();
   if (S.data && S.settings.setupDone) startTraining(hooks.rerender);

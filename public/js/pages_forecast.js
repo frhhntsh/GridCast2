@@ -2,7 +2,7 @@
 import { h, nf, rm, kw, fmtHour, fmtDate } from './dom.js';
 import { S, MODES, defaultFlexKw } from './store.js';
 import { nextHourStatus, dailyOutlook, peakAt } from './live.js';
-import { BUCKET_LABELS, BUCKETS, metrics } from './forecast.js';
+import { metrics } from './forecast.js';
 import { make, afterMount, COL } from './charts.js';
 import { hooks, section, card, stat, chartBox, callout, simBadge } from './ui.js';
 
@@ -22,9 +22,9 @@ function outlookChart(L, hist, ahead, canvas, opts = {}) {
   const peakFlags = Array.from({ length: n }, (_, i) => peakAt(L.tariff, L.startMs, t0 + i));
   const datasets = [
     { label: 'Used', data: used, borderColor: COL.ink, backgroundColor: COL.ink, borderWidth: 3, pointRadius: 0, tension: .3, spanGaps: false },
-    { label: 'GridCast forecast', data: fcast, borderColor: COL.orange, borderWidth: 2.8, borderDash: [2, 5], pointRadius: 0, tension: .3 },
-    { label: 'Range', data: hi, borderWidth: 0, pointRadius: 0, backgroundColor: 'rgba(255,122,47,.16)', fill: '+1', tension: .3 }, { label: 'range-lo', data: lo, borderWidth: 0, pointRadius: 0, tension: .3 }];
-  if (truth) datasets.splice(2, 0, { label: 'What really happened', data: truth, borderColor: '#8A8FA3', borderWidth: 2, pointRadius: 0, tension: .3 });
+    { label: 'GridCast forecast', data: fcast, borderColor: COL.teal, borderWidth: 2.6, borderDash: [2, 5], pointRadius: 0, tension: .3 },
+    { label: 'Range', data: hi, borderWidth: 0, pointRadius: 0, backgroundColor: 'rgba(15,118,110,.13)', fill: '+1', tension: .3 }, { label: 'range-lo', data: lo, borderWidth: 0, pointRadius: 0, tension: .3 }];
+  if (truth) datasets.splice(2, 0, { label: 'What really happened', data: truth, borderColor: '#8A9491', borderWidth: 2, pointRadius: 0, tension: .3 });
   afterMount(() => make(canvas, 'line', { labels, datasets }, { plugins: {
     legend: { labels: { filter: (l) => !['range-lo', 'Range'].includes(l.text) } },
     peakBands: { ranges: rangesOf(peakFlags), label: L.tariff.mdPeakOnly ? 'peak-charge hours' : 'peak-rate hours' },
@@ -46,7 +46,7 @@ export function pageNow() {
     ageDays > 2 ? h('p', { class: 'bad', style: 'margin-top:8px' }, `Your data ends ${Math.round(ageDays)} days ago, so this outlook starts from then. Upload a newer export on the Setup page for today’s forecast.`) : null);
   const hero = h('div', { class: 'hero' }, h('div', { class: 'label' }, `Next hour · ${fmtDate(L.nextMs, true)} ${fmtHour(hr)} – ${fmtHour(hr + 1)}`),
     h('div', { class: 'hero-num' }, nf(st.nxt), h('small', null, 'kW expected')), h('span', { class: 'sticker ' + st.tone }, st.label), h('p', { class: 'msg', html: msgs }),
-    h('p', { class: 'tiny', style: 'margin-top:10px;color:rgba(255,247,238,.8)' }, `Likely between ${nf(st.lo)} and ${nf(st.hi)} kW (about 9 times in 10).`));
+    h('p', { class: 'tiny', style: 'margin-top:10px;color:rgba(242,250,248,.78)' }, `Likely between ${nf(st.lo)} and ${nf(st.hi)} kW (about 9 times in 10).`));
   const pTxt = isNaN(st.p) ? '—' : st.p < 0.01 ? '<1%' : Math.round(st.p * 100) + '%', c = L.cur;
   const side = h('div', { class: 'side-stack' },
     stat('Chance of a new monthly peak', pTxt, 'How likely the next hour is to beat this month’s highest so far.', 'lilac'),
@@ -69,7 +69,7 @@ export function pageNow() {
     stat('Projected peak this month', kw(c.bills.projected.mdKw), isNaN(c.mdSoFar) ? 'still being set' : `${kw(c.mdSoFar)} reached so far`, 'peach'),
     stat('Peak charge if nothing changes', rm(c.bills.projected.md), `${nf((c.bills.projected.md / c.bills.projected.total) * 100)}% of the projected bill`, 'lilac'));
   const quick = h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' }, [['forecast', 'See the 7-day outlook'], ['whatif', 'Try a what-if'], ['savings', 'Plan my savings'], ['bills', 'Understand my bill']].map(([p, l]) => h('button', { class: 'chipbtn', onclick: () => hooks.go(p) }, l)));
-  return h('div', null, head, h('div', { class: 'grid g-hero' }, hero, side), section('Last 2 days and next 2 days', 'Dark line = measured, orange dotted = GridCast’s forecast with its range' + (S.mode === MODES.demo && S.showTruth !== false ? ', grey = what really happened afterwards (demo only)' : '') + '.'),
+  return h('div', null, head, h('div', { class: 'grid g-hero' }, hero, side), section('Last 2 days and next 2 days', 'Dark line = measured, teal dotted = GridCast’s forecast with its range' + (S.mode === MODES.demo && S.showTruth !== false ? ', grey = what really happened afterwards (demo only)' : '') + '.'),
     h('div', { class: 'grid g-wide' }, card('', box), todo), section('This month'), glance, h('div', { style: 'margin-top:24px' }, quick));
 }
 
@@ -82,15 +82,10 @@ export function pageForecast() {
     h('tbody', null, daily.map((d, i) => { const [tt, cls] = trust(i); const off = S.settings.offDays.includes(((d.dayNum + 3) % 7 + 7) % 7) || S.settings.holidays.includes(d.dayNum);
       return h('tr', null, h('td', null, fmtDate(d.dayNum * 864e5, true), d.partial ? ' (rest of day)' : '', off ? ' · rest day' : ''), h('td', { class: 'r' }, kw(d.peak)), h('td', { class: 'r' }, fmtHour(d.peakHour)), h('td', { class: 'r' }, nf(d.kwh) + ' kWh'),
         h('td', { class: 'r ' + (d.riskMax >= 0.5 ? 'bad' : '') }, isNaN(d.riskMax) || d.riskMax === 0 ? '—' : Math.round(d.riskMax * 100) + '%'), h('td', null, h('span', { class: 'tag ' + cls }, tt))); }))),
-    h('p', { class: 'tiny', style: 'margin-top:10px' }, 'Add upcoming public holidays on the Setup page so they are treated as rest days.'));
-  // accuracy by horizon (from the model's own back-test on the most recent weeks)
-  const rows = m.byBucket.map((b, i) => (b ? h('tr', null, h('td', null, BUCKET_LABELS[i]), h('td', { class: 'r' }, nf(b.cv_rmse, 1) + '%'), h('td', { class: 'r' }, m.blend[i] >= 1 ? 'model' : m.blend[i] <= 0 ? 'typical week' : `${Math.round(m.blend[i] * 100)}% model / ${Math.round((1 - m.blend[i]) * 100)}% typical week`), h('td', { class: 'r' }, b.coverage == null ? '—' : nf(b.coverage, 0) + '%')) : null));
-  const acc = card('sky', h('h3', null, 'How far to trust it — measured on your building'), h('p', { class: 'tiny', style: 'margin:4px 0 8px' }, `GridCast re-forecast your last ${m.info.holdoutDays} days from many starting points and scored itself.`),
-    h('table', { class: 'tbl' }, h('thead', null, h('tr', null, ['Looking ahead', 'Typical error', 'Forecast made from', 'Range really held'].map((x, k) => h('th', { class: k ? 'r' : '' }, x)))), h('tbody', null, rows)),
-    h('p', { style: 'margin-top:10px' }, 'The next few hours are the most reliable. Beyond a day, a building’s behaviour is mostly its usual weekly pattern, so GridCast leans on your “typical week” — treat days 3–7 as an outlook, not a promise.'));
+  );
   let demoKpi = null;
-  if (y && S.showTruth !== false) { const a = [], p = []; for (let k = 1; k <= 168; k++) { const v = y[L.O + k]; if (v === v) { a.push(v); p.push(L.fc[k - 1]); } } if (a.length > 24) { const mm = metrics(Float64Array.from(a), Float64Array.from(p)); demoKpi = callout(`Demo check: over the ${a.length} hours that followed, this forecast’s error was ${nf(mm.cv_rmse, 1)}% (CV(RMSE)) with a bias of ${nf(mm.nmbe, 1)}%.`); } }
+  if (y && S.showTruth !== false) { const a = [], p = []; for (let k = 1; k <= 168; k++) { const v = y[L.O + k]; if (v === v) { a.push(v); p.push(L.fc[k - 1]); } } if (a.length > 24) { const mm = metrics(Float64Array.from(a), Float64Array.from(p)); demoKpi = callout(`Demo check: over the ${a.length} hours that followed, this forecast was off by about ${nf(mm.cv_rmse, 1)}% on average${Math.abs(mm.nmbe) >= 1 ? ` and ran ${nf(Math.abs(mm.nmbe), 1)}% ${mm.nmbe < 0 ? 'high' : 'low'}` : ''}.`); } }
   return h('div', null, section('7-day outlook', `Forecast from ${fmtDate(L.nowMs)} onwards, with the range GridCast expects about 9 times in 10.`, S.mode === MODES.demo ? simBadge() : null), card('', box), demoKpi ? h('div', { style: 'margin-top:14px' }, demoKpi) : null,
-    h('div', { class: 'grid g-wide', style: 'margin-top:20px' }, table, acc),
-    h('p', { class: 'tiny', style: 'margin-top:14px' }, 'How it is built: the next hour uses the latest reading; hours 2–24 chain forward from it; days 2–7 blend the model with your typical week, with weights chosen by the back-test. Weather is not used (not needed for the next hours; modest benefit for tomorrow).'));
+    h('div', { style: 'margin-top:20px' }, table),
+    h('p', { class: 'tiny', style: 'margin-top:14px' }, 'The next few hours are the most reliable. Further out, a building mostly follows its usual weekly pattern, so days 3–7 are an outlook rather than a promise. Add upcoming public holidays on the Setup page so they are treated as rest days.'));
 }

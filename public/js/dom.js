@@ -30,7 +30,4 @@ export const fmtDate = (ms, short = false) => {
   return short ? `${WD[d.getUTCDay()].slice(0, 3)} ${d.getUTCDate()} ${MN[d.getUTCMonth()].slice(0, 3)}` : `${WD[d.getUTCDay()]}, ${d.getUTCDate()} ${MN[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 };
 export const isoDate = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-export const LOGO_SVG = `<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="14" fill="#6B4EE6"/><rect x="2" y="2" width="44" height="44" rx="14" fill="none" stroke="#261A47" stroke-width="2.4"/>
-<g fill="#FFF7EE"><circle cx="13" cy="15" r="2.6"/><circle cx="24" cy="15" r="2.6"/><circle cx="13" cy="26" r="2.6"/><circle cx="24" cy="26" r="2.6"/><circle cx="13" cy="37" r="2.6"/><circle cx="24" cy="37" r="2.6"/><circle cx="35" cy="37" r="2.6"/><circle cx="35" cy="26" r="2.6"/></g>
-<circle cx="35" cy="15" r="4.4" fill="#FF7A2F" stroke="#261A47" stroke-width="1.8"/>
-<path d="M33 7.6a9.6 9.6 0 0 1 8.4 8.4M33.4 3.6a13.6 13.6 0 0 1 11 11" fill="none" stroke="#FFD2B0" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+export const LOGO_SVG = `<svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1AA99B"/><stop offset="1" stop-color="#0B635D"/></linearGradient></defs><rect x="2" y="2" width="44" height="44" rx="13" fill="url(#lg)"/><rect x="2.6" y="2.6" width="42.8" height="42.8" rx="12.4" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="1.2"/><path d="M33.8 17.1A12 12 0 1 0 36 24L26 24" fill="none" stroke="#fff" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;

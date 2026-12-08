@@ -3,7 +3,7 @@ import { h, nf } from './dom.js';
 
 export const hooks = { go() {}, rerender() {}, toast() {}, retrain() {} };
 
-export const simBadge = (text = '◔ Demo data') => h('span', { class: 'simbadge', title: 'This building is built in for demonstration: its history is replayed up to the “present” you choose.' }, text);
+export const simBadge = (text = 'Demo data') => h('span', { class: 'simbadge', title: 'This building is built in for demonstration: its history is replayed up to the “present” you choose.' }, text);
 export const section = (title, sub, badge) => h('div', { class: 'sec' }, h('h2', null, title), badge || null, sub ? h('p', null, sub) : null);
 export const card = (cls, ...kids) => h('div', { class: 'card ' + (cls || '') }, ...kids);
 export const stat = (label, big, sub, cls = '') => h('div', { class: 'card ' + cls }, h('div', { class: 'label' }, label), h('div', { class: 'stat-big' }, big), h('div', { class: 'stat-sub' }, sub));
