@@ -47,9 +47,11 @@ export function pageNow() {
   const hero = h('div', { class: 'hero' }, h('div', { class: 'label' }, `Next hour · ${fmtDate(L.nextMs, true)} ${fmtHour(hr)} – ${fmtHour(hr + 1)}`),
     h('div', { class: 'hero-num' }, nf(st.nxt), h('small', null, 'kW expected')), h('span', { class: 'sticker ' + st.tone }, st.label), h('p', { class: 'msg', html: msgs }),
     h('p', { class: 'tiny', style: 'margin-top:10px;color:rgba(242,250,248,.78)' }, `Likely between ${nf(st.lo)} and ${nf(st.hi)} kW (about 9 times in 10).`));
-  const pTxt = isNaN(st.p) ? '—' : st.p < 0.01 ? '<1%' : Math.round(st.p * 100) + '%', c = L.cur;
+  const c = L.cur, peakWin = `${fmtHour(t.peakStart)}–${fmtHour(t.peakEnd)}, weekdays`;
+  const pTxt = !isNaN(st.p) ? (st.p < 0.01 ? '<1%' : Math.round(st.p * 100) + '%') : (st.tone === 'info' ? 'Not yet set' : 'Not applicable');
+  const pSub = !isNaN(st.p) ? 'How likely the next hour is to beat this month’s highest so far.' : st.tone === 'info' ? 'The month has just started, so there is no highest level to beat yet.' : `Outside the peak-charge period (${peakWin}), so this hour can’t set a new monthly peak.`;
   const side = h('div', { class: 'side-stack' },
-    stat('Chance of a new monthly peak', pTxt, 'How likely the next hour is to beat this month’s highest so far.', 'lilac'),
+    stat('Chance of a new monthly peak', pTxt, pSub, 'lilac'),
     stat('Highest so far this month', isNaN(c.mdSoFar) ? '—' : kw(c.mdSoFar), isNaN(c.mdSoFar) ? 'No peak-period reading yet this month' : `sets about ${rm(c.mdSoFar * (1 + (t.mdUplift || 0) / 100) * mdRate)} of this month’s peak charge`, 'sky'),
     stat('Month so far', rm(c.bills.toDate.total), `projected ${rm(c.bills.projected.total)} for the whole month`));
 
@@ -81,7 +83,7 @@ export function pageForecast() {
   const table = card('', h('h3', null, 'Day by day'), h('table', { class: 'tbl' }, h('thead', null, h('tr', null, ['Day', 'Expected peak', 'At', 'Energy', 'Chance of a new monthly peak', 'How much to trust it'].map((x, k) => h('th', { class: k && k < 5 ? 'r' : '' }, x)))),
     h('tbody', null, daily.map((d, i) => { const [tt, cls] = trust(i); const off = S.settings.offDays.includes(((d.dayNum + 3) % 7 + 7) % 7) || S.settings.holidays.includes(d.dayNum);
       return h('tr', null, h('td', null, fmtDate(d.dayNum * 864e5, true), d.partial ? ' (rest of day)' : '', off ? ' · rest day' : ''), h('td', { class: 'r' }, kw(d.peak)), h('td', { class: 'r' }, fmtHour(d.peakHour)), h('td', { class: 'r' }, nf(d.kwh) + ' kWh'),
-        h('td', { class: 'r ' + (d.riskMax >= 0.5 ? 'bad' : '') }, isNaN(d.riskMax) || d.riskMax === 0 ? '—' : Math.round(d.riskMax * 100) + '%'), h('td', null, h('span', { class: 'tag ' + cls }, tt))); }))),
+        h('td', { class: 'r ' + (d.riskMax >= 0.5 ? 'bad' : '') }, !d.judged ? 'n/a' : d.riskMax < 0.01 ? '<1%' : Math.round(d.riskMax * 100) + '%'), h('td', null, h('span', { class: 'tag ' + cls }, tt))); }))),
   );
   let demoKpi = null;
   if (y && S.showTruth !== false) { const a = [], p = []; for (let k = 1; k <= 168; k++) { const v = y[L.O + k]; if (v === v) { a.push(v); p.push(L.fc[k - 1]); } } if (a.length > 24) { const mm = metrics(Float64Array.from(a), Float64Array.from(p)); demoKpi = callout(`Demo check: over the ${a.length} hours that followed, this forecast was off by about ${nf(mm.cv_rmse, 1)}% on average${Math.abs(mm.nmbe) >= 1 ? ` and ran ${nf(Math.abs(mm.nmbe), 1)}% ${mm.nmbe < 0 ? 'high' : 'low'}` : ''}.`); } }

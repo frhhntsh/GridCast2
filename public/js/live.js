@@ -66,9 +66,9 @@ export function nextHourStatus(live) {
 export function dailyOutlook(live) {
   const out = []; const O = live.O, sM = live.startMs;
   for (let k = 1; k <= H_STEPS;) {
-    const t0 = O + k, day = Math.floor((sM + t0 * H) / 864e5); let e = 0, pk = -1, pkAt = 0, pmax = 0, c = 0, lo = 0, hi = 0;
-    let kk = k; while (kk <= H_STEPS && Math.floor((sM + (O + kk) * H) / 864e5) === day) { const v = live.fc[kk - 1]; e += v; c++; lo += live.lo[kk - 1]; hi += live.hi[kk - 1]; if (v > pk) { pk = v; pkAt = hourOf(sM, O + kk); } const r = live.risk[kk - 1]; if (!isNaN(r.p) && r.p > pmax) pmax = r.p; kk++; }
-    out.push({ dayNum: day, hours: c, kwh: e, peak: pk, peakHour: pkAt, riskMax: pmax, partial: c < 24 }); k = kk;
+    const t0 = O + k, day = Math.floor((sM + t0 * H) / 864e5); let e = 0, pk = -1, pkAt = 0, pmax = 0, c = 0, lo = 0, hi = 0, judged = false;
+    let kk = k; while (kk <= H_STEPS && Math.floor((sM + (O + kk) * H) / 864e5) === day) { const v = live.fc[kk - 1]; e += v; c++; lo += live.lo[kk - 1]; hi += live.hi[kk - 1]; if (v > pk) { pk = v; pkAt = hourOf(sM, O + kk); } const r = live.risk[kk - 1]; if (!isNaN(r.p)) { judged = true; if (r.p > pmax) pmax = r.p; } kk++; }
+    out.push({ dayNum: day, hours: c, kwh: e, peak: pk, peakHour: pkAt, riskMax: pmax, judged, partial: c < 24 }); k = kk;
   }
   return out;
 }
