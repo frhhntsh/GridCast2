@@ -1,129 +1,76 @@
-# GridCast.my
+# GridCast.my — AI load forecasting & demand-response decision support for commercial buildings
 
-AI load forecasting & demand-response decision support for Malaysian commercial buildings.
-FYP — Universiti Putra Malaysia. A **static web app** (no server needed) + a Python training pipeline.
+Final Year Project, Universiti Putra Malaysia. A building manager uploads their meter data, GridCast learns the building with **XGBoost** (a small program on the same computer),
+and then forecasts forward: the next hour, the next 7 days, this month's bill and peak charge, and what a change (aircond, lighting, EV, pumps…) would be worth.
+It gives advice only and never switches equipment.
 
+## How it works
+1. **Setup** – upload a CSV (hourly / 30-min / 15-min, kW or kWh; or try a demo building), describe the building (type, rest days, holidays, TNB tariff, flexible load), press *Train*.
+2. **Training uses XGBoost** (5–15 s). `server/gridcast_server.py` runs on the same computer (localhost only): it serves the app and trains XGBoost on the building's own feature matrix. It sends the trained trees back in the app's own tree format, so every forecast (including the chained 7-day path) is computed instantly in the browser. Data never leaves the computer. If the server is not running, or XGBoost is not installed, the app trains its **built-in backup model** (gradient-boosted trees in JavaScript, `public/js/gbdt.js`) in a Web Worker and says so on screen.
+3. **Forecasting** (`forecast.js`, `live.js`): next hour from the latest reading → chained forward for 24 h → blended with the building's "typical week" for days 2–7, with weights chosen by a back-test on the building's own last weeks. Ranges and "chance of a new monthly peak" are calibrated from the same back-test. Where the model is not better than a simple baseline, the baseline is used.
+4. **Bills / What-if / Savings** act on the forecast: the rest of this month (measured so far + forecast + typical week), or a typical full month.
+5. **Demo mode** replays a built-in building: the model sees nothing after a "present" you choose, so the forecast can be compared with what really happened.
+
+Pages: Setup · Now · Forecast · Usage · Bills · What-if · Savings. (The technical evidence — validation on real buildings, model comparisons — is not shown in the app; it lives in `validation/`, `thesis_figures/` and the thesis.)
+
+## Folder map
 ```
-gridcast/
-├─ public/                 ← the website (this folder is what you deploy)
-│  ├─ index.html, css/, js/, assets/, vendor/
-│  └─ data/gridcast_data.json   ← forecasts + benchmark exported by the pipeline (~420 KB)
-├─ pipeline/               ← Python: cleans data, trains XGBoost/CatBoost/LightGBM, exports the JSON
-├─ tests/                  ← proves the JS bill/demand-response engine == the Python reference
-├─ legacy_streamlit/       ← the earlier Streamlit prototype (kept for reference)
-└─ vercel.json
+server/                local Python server: serves public/ and trains XGBoost (gridcast_server.py, requirements.txt)
+public/                the web app (plain files)
+  index.html, css/, vendor/chart.umd.min.js, assets/fonts
+  js/  app.js store.js worker.js            app shell, state, background trainer (XGBoost first, built-in backup)
+       xgb_client.js                        talks to the local server; converts XGBoost trees for the browser
+       gbdt.js forecast.js live.js          built-in backup model + tree evaluator, forecasting pipeline, month projection / risk
+       ingest.js                            CSV reading, resampling, cleaning, data checks
+       engine.js                            TNB RP4 tariffs, bills, demand response, what-if levers
+       pages_*.js ui.js charts.js dom.js    pages and UI helpers (liquid-glass theme in css/styles.css, Inter font)
+  data/demo_datasets.json                   two demo buildings (SEWA 2020–21, Bangkok office CU-BEMS)
+  data/validation.json, gridcast_data.json  one reassurance line on Bills; benchmark data read by the thesis_figures scripts
+  sample_data/                              two sample meter exports to try the upload
+pipeline/              original Python research pipeline (XGBoost / CatBoost / LightGBM benchmark on SEWA)
+validation/            real-building validation (CU-BEMS, 100 BDG2 buildings), JS-vs-XGBoost parity, results/*.json
+thesis_figures/        scripts + figures + captions for the thesis (see its README)
+demo_pack/             presentation pack: a synthetic Malaysian office building to upload, invalid files for the error demo, settings sheet, guide
+tests/                 automated tests (below)
+legacy_streamlit/      first Streamlit prototype          legacy_replay_ui/   previous replay-style front end
 ```
 
-## Run it locally
-```bash
-cd public
-python -m http.server 8000      # then open http://localhost:8000
-```
-(Open it through a server — double-clicking index.html won't work because the app loads a JSON file.)
-
-## Deploy on Vercel (free, no build step)
-**Option A – CLI (fastest)**
-```bash
-npm i -g vercel
-cd gridcast
-vercel            # first run: answer the prompts (framework: Other). 
-vercel --prod     # publishes https://<project>.vercel.app
-```
-`vercel.json` already tells Vercel to serve the `public` folder.
-
-**Option B – GitHub**: push this folder to a GitHub repo → vercel.com → *Add New Project* → import it →
-Framework Preset **Other**, Output Directory **public**, no build command → Deploy.
-
-**Custom domain (gridcast.my)**: Vercel → Project → Settings → Domains → add `gridcast.my`, then add the DNS
-records Vercel shows you at the registrar where the .my domain is bought. Netlify, Cloudflare Pages and GitHub
-Pages also work — it is just static files.
-
-## Re-train / refresh the data
-```bash
-cd pipeline
-pip install -r requirements.txt
-python gridcast_pipeline.py --excel "SEWA Electricity Demand Forecasting (Checked) - 2020&2021.xlsx"
-python gridcast_pipeline.py --excel "..." --trials 25     # Bayesian (Optuna) tuning – Stage 6 of the proposal
-```
-This rewrites `public/data/gridcast_data.json`. Commit it and redeploy.
-
-## Validation on real commercial buildings (`validation/`)
-Your supervisor asked for validation on real commercial-building data. Two datasets were supplied:
-
-| | CU-BEMS (Bangkok office) | BDG2 (1,636 buildings) |
-|---|---|---|
-| Status | **Done** — shown in the app (Behind the scenes) | **Done** — 100 real commercial buildings, shown in the app |
-| Why useful | Tropical climate, real building, AC / lighting / plug split | Breadth: many buildings and uses |
-| Limits | One building, ~3.7 test months, no outdoor weather, `2019Floor6.csv` truncated | N. America / Europe; Retail under-represented (4 passed screening); poor-quality meters screened out |
-
-```bash
-cd validation
-python prepare_cubems.py --src <folder with the 14 CU-BEMS csv files>     # 733 MB of 1-minute data -> data/cubems_hourly.csv
-python validate_cubems.py --sewa "<SEWA workbook>"                        # -> results/cubems_results.json
-# BDG2: first get the REAL files (git lfs install && git clone https://github.com/buds-lab/building-data-genome-project-2.git)
-python validate_bdg2.py --root <path to that clone> --max-buildings 100   # ~10 s per building
-python export_for_web.py                                                  # -> public/data/validation.json (shown in the app)
-```
-Headline results (hour-ahead, trained per building on the first year, tested on unseen data):
-* **BDG2, 100 buildings (train 2016 → test 2017):** median CV(RMSE) 8.4% (naive last-hour guess 10.2%); **94 of 100 pass** ASHRAE Guideline 14's hourly limits (30% / ±10%);
-  the model beats the naive guess in 78 of 100 (worse in 22); typical monthly peak (MD) error 3.8% (worst 10%: 13%); 90% range held 89.8% of the time.
-  Weather: no help at 1 h ahead, ~2.4% at 24 h ahead. CatBoost was the best model in 71 buildings, LightGBM 26, XGBoost 3.
-* **CU-BEMS, Bangkok office:** CV(RMSE) ≈ 10% and NMBE ≈ −0.1% vs 49% for the naive guess; MD error 1.2% under ToU.
-* A model trained on SEWA and applied as-is to the Bangkok building scores ≈ 50% (fails) — so GridCast must be trained **per building**; SEWA is the prototype.
-* Weak spots: peak **alerts** (typical precision ~32%), irregular buildings (4 of the 6 failures have a naive error above 30% too), and level shifts between years.
-
-## Thesis figures (`thesis_figures/`)
-`python thesis_figures/make_all_figures.py` regenerates ~40 figures (300 dpi), captions with the numbers, and appendix tables for the SEWA demo,
-the Bangkok office (CU-BEMS) and the 100 real buildings (BDG2). Details in `thesis_figures/README.md`. The first versions of the SEWA scripts and
-images are kept in `thesis_figures/sewa/original_as_uploaded/`.
+## Run it (localhost — no hosting needed)
+- **Windows:** double-click `start_gridcast.bat`.  **Mac:** double-click `start_gridcast.command` (first time: right-click → Open).  **Linux:** `bash start_gridcast.sh`.
+- The launchers open `http://localhost:8000/?fresh`, which **forgets any previously saved building** and starts on the Setup page (ideal for a presentation). To continue where you left off, open `http://localhost:8000` directly.
+- The launchers install XGBoost the first time (`pip install -r server/requirements.txt`, needs internet), then start `server/gridcast_server.py`.
+- Or by hand: `pip install -r server/requirements.txt && python3 server/gridcast_server.py`, then open http://localhost:8000. (`cd public && python3 -m http.server 8000` still works, but then the app uses only the built-in backup model.)
+- Always use the same address (port 8000): the browser keeps your uploaded building and settings per address. Do not open `index.html` by double-clicking (it needs a web server).
+Hosting without the Python server is possible (the site is plain files, Vercel/GitHub Pages, Output Directory = `public`), but it then runs on the built-in backup model only.
 
 ## Tests
 ```bash
-cd tests
-node engine_check.mjs && python engine_check.py      # JS bill/demand-response engine == Python reference (≈1e-9)
-node scenario_check.mjs                              # what-if levers, rebound, realistic-vs-perfect-forecast savings
-python serve_like_vercel.py 8702 &                   # serves public/ with the headers (incl. CSP) from vercel.json
-python browser_smoke.py http://localhost:8702        # 28 browser checks (needs: pip install playwright && playwright install chromium)
+node tests/ingest_check.mjs                              # CSV formats, cleaning, holiday detection
+cd tests && node engine_check.mjs && python3 engine_check.py   # JS tariff engine = Python (≈1e-9)
+node scenario_check.mjs                                  # what-if / savings engine
+node tests/js_parity.mjs <fixtures>                      # in-browser model vs XGBoost (fixtures: validation/parity_python_reference.py)
+node tests/rolling_origin.mjs <fixtures> <names…>        # real out-of-sample accuracy of the 7-day forecast
+node tests/live_check.mjs                                # mid-month bill/peak projection vs the real month
+python3 server/gridcast_server.py --port 8702 &  python3 tests/browser_app.py http://localhost:8702        # end-to-end in a real browser, XGBoost path
+python3 tests/serve_like_vercel.py 8702 &  EXPECT_ENGINE=builtin python3 tests/browser_app.py http://localhost:8702   # same, backup-model path (no server)
+node tests/xgb_end_to_end.mjs                            # app's predictions = XGBoost's own; HTTP server; fallback
+python3 tests/xgb_fallback_browser.py http://localhost:8703   # server up but training fails -> backup model + message
 ```
 
-## Check the maths
-```bash
-cd tests && node engine_check.mjs && python engine_check.py && node scenario_check.mjs     # expects WORST DIFFERENCE ≈ 1e-9
-```
-
-## How the demo works (for the pitch)
-* The **demo clock** can be set to *any* date. The research dataset covers one year (2021), so your date is
-  matched to the same weekday in 2021 and the page says so. With a real smart meter connected, the clock is just "now".
-* **▶ Run the live demo** advances one hour per ~1.5 s and **pauses automatically** when GridCast raises a peak alert.
-* **Building settings** (top-right chip) change name, size, tariff, flexible load and model — everything recalculates.
-* Settings are stored in the browser (localStorage). Nothing leaves the user's device.
-
-## Honest-by-design choices
-* Every page carries a **“Simulated 2021 replay”** badge; the month picker never shows months after the demo clock.
-* **Realistic vs ceiling savings:** moves are planned from the *forecast* and applied to the *real meter* (realistic); the ceiling assumes a perfect forecast.
-* The **expected range** is an empirical 5–95% band; its measured coverage on the 2021 test year is shown in the app.
-* **Weather:** hour-ahead accuracy does not depend on weather; day-ahead accuracy does (~12% worse without it). See “Behind the scenes”.
-* JSON has `schema_version`; the app refuses a mismatched file with a clear message. Saved settings are validated on load.
-
-## What-if studio
-The **What-if** tab answers "what happens if we change how the building runs?" with five combinable levers —
-**aircond, lighting, EV chargers, water pumps/storage, non-essential equipment** — each with its own hours, depth, share of load and comeback.
-It shows the change in **bill, peak charge, energy and room temperature**, warns about the **rebound ("snap-back") peak**,
-lets you **pin scenarios to compare**, and has a **"Find the best plan"** search that keeps the room under your comfort limit.
-Assumptions (editable): aircond = 50% of load, 30% of the saved energy comes back after, one-room warm-up model with a
-building time-constant, typical Malaysian outdoor weather (25–33 °C). The dataset has no aircond sub-meter, so treat comfort
-numbers as indicative and calibrate with your own chiller data.
-
-## Tariff (TNB RP4, effective 1 Jul 2025)
-| | MV General (ex-C1) | MV ToU (ex-C2) |
-|---|---|---|
-| Energy | 29.83 sen/kWh | peak 31.32 / off-peak 27.23 sen/kWh |
-| Capacity + Network | RM 29.43 + 59.84 = **RM 89.27**/kW | RM 30.19 + 66.87 = **RM 97.06**/kW |
-| Retail | RM 200/month | RM 200/month |
-| Peak window | – | 2 pm–10 pm Mon–Fri (peak-period MD only) |
-Plus monthly **AFA** (sen/kWh, editable). Legacy C1/C2 presets are included for comparison. Verify against your own bill.
+## Evidence (all in `validation/results/`)
+| Test | Result |
+|---|---|
+| In-browser model vs XGBoost (14 datasets) | error 0.97× (next hour) and 0.98× (day ahead) of XGBoost's on average; worst case 1.04× / 1.12× |
+| Next-hour forecast, real buildings | CV(RMSE) well inside ASHRAE Guideline 14 hourly limits; far better than repeating the last hour |
+| Beyond ~24 h, real buildings | about as good as a "typical week" (−7% … +18% vs typical week), so the app blends the two and says so |
+| 90% ranges, out of sample | held 87–100% of the time (one case 79%) |
+| Mid-month bill projection (from the 12th) | 6.2% mean error (SEWA, 21 cut-offs), 4.7% (Bangkok office, 10 cut-offs) |
+| 100 real BDG2 buildings, Bangkok CU-BEMS | see `validation/` and `thesis_figures/` |
 
 ## Honest limits
-* Demo building = SEWA (Sharjah) utility load, rescaled. A real building needs its own meter history and a re-train.
-* Hourly data: TNB bills on the highest **half-hour**, so real peaks are slightly higher. Public holidays are not off-peak yet.
-* Advice only — GridCast never switches equipment.
+- Day-ahead and beyond are much harder than next-hour for a single building; days 3–7 are an outlook, not a promise.
+- Projections miss most when load is changing fast (spring/autumn): they assume the recent typical week continues.
+- Savings are **simulated**, not measured; proving them needs a pilot on a real building. What-if load shares and the room-temperature model are assumptions.
+- Validation buildings are from the US/Europe (BDG2) and one Bangkok office (CU-BEMS); there is no Malaysian building data yet (6–12 months from UPM facilities would be the next step).
+- Weather is not used. Public holidays are entered by the user. Excel files must be saved as CSV first. TNB's half-hour peak is approximated with an adjustable uplift on hourly data.
+- Tariff: TNB RP4 (from 1 July 2025); check the AFA and other charges against your bill.

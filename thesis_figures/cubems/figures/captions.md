@@ -20,11 +20,11 @@ Actual vs XGBoost-predicted hourly load on 2,665 unseen test hours; R² = 0.982.
 
 ## 05_Error_Distribution.png
 
-Hour-ahead forecast errors on the test months: mean -0.6 kW, standard deviation 24.5 kW, 95% of errors within ±52 kW. The long tail comes from the 08:00 start-up ramp.
+Hour-ahead forecast errors on the test months: mean -0.3 kW, standard deviation 25.0 kW, 95% of errors within ±51 kW. The long tail comes from the 08:00 start-up ramp.
 
 ## 06_Actual_vs_Forecast_Week.png
 
-Actual and hour-ahead forecast for one test week (05–05 Aug 2019). The 90% expected range contained 94.0% of all 2,665 test hours (93.7% in the saved validation run; target 90%).
+Actual and hour-ahead forecast for one test week (05–05 Aug 2019). The 90% expected range contained 93.7% of all 2,665 test hours (93.7% in the saved validation run; target 90%).
 
 ## 07_Error_By_Hour.png
 
@@ -32,19 +32,19 @@ Mean absolute error by hour of day. On weekdays the largest error is at 8:00 (43
 
 ## 08_Monthly_Error.png
 
-Monthly error of the XGBoost forecast on the test months (October covers only 1–22 October). CV(RMSE) ranges from 8.8% to 10.5%, always inside the 30% limit.
+Monthly error of the XGBoost forecast on the test months (October covers only 1–22 October). CV(RMSE) ranges from 8.9% to 10.9%, always inside the 30% limit.
 
 ## 09_Peak_Detection.png
 
-Detection of peak hours (load ≥ 580 kW, the 90th percentile of the training period). XGBoost: precision 0.87, recall 0.88, F1 0.87.
+Detection of peak hours (load ≥ 580 kW, the 90th percentile of the training period). XGBoost: precision 0.89, recall 0.87, F1 0.88.
 
 ## 10_Confusion_Matrix.png
 
-Confusion matrix for peak-hour detection: 239 of 273 peak hours found; 36 normal hours flagged as peak.
+Confusion matrix for peak-hour detection: 238 of 273 peak hours found; 29 normal hours flagged as peak.
 
 ## 11_Feature_Importance.png
 
-Feature importance (gain share) of the XGBoost model trained on the building's first year. Top features: Same hour last week (37.3%), Hour (cos) (16.6%), Demand 1 h ago (15.7%). No outdoor weather is available in this dataset.
+Feature importance (gain share) of the XGBoost model trained on the building's first year. Top features: Same hour last week (48.6%), Demand 1 h ago (14.6%), Hour (cos) (9.9%). No outdoor weather is available in this dataset.
 
 ## 12_Monthly_Peak_Actual_vs_Forecast.png
 

@@ -1,0 +1,47 @@
+{
+ "rest_days_hint": "From your data, GridCast suggests: Sat, Sun. ",
+ "closure_candidates": "These weekdays in your data look like closures: 2025-12-25, 2026-01-01, 2026-02-02, 2026-02-17, 2026-02-18, 2026-03-23, 2026-05-01, 2026-05-27, 2026-06-01, 2026-06-17 … (+4). Treat them as holidays",
+ "mdUplift_field": [
+  "8",
+  "2000",
+  "",
+  "3.61",
+  "0",
+  "1.9",
+  "130"
+ ],
+ "holidays_chips": 14,
+ "train_s": 7.142551898956299,
+ "verdict": "Model ready",
+ "verdict_text": "The model beats the \"repeat the last hour\" guess by 70% on your most recent 28 days.",
+ "now_hero": "NEXT HOUR · TUE 8 DEC 12 AM – 1 AM 297kW expected Quiet hour This hour is outside your peak-charge window, so it can’t raise your monthly peak charge. Likely between 280 and 316 kW (about 9 times in 10).",
+ "now_side": "CHANCE OF A NEW MONTHLY PEAK Not applicable Outside the peak-charge period (2 PM–10 PM, weekdays), so this hour can’t set a new monthly peak. HIGHEST SO FAR THIS MONTH 1,041 kW sets about RM 102,930 of this month’s peak charge MONTH SO FAR RM 129,854 projected RM 224,298 for the whole month",
+ "now_month": "PROJECTED BILL THIS MONTH RM 224,298 RM 129,854 so far · measured + 7-day forecast + typical week PROJECTED PEAK THIS MONTH 1,060 kW 1,041 kW reached so far PEAK CHARGE IF NOTHING CHANGES RM 102,930 46% of the projected bill",
+ "forecast_table": [
+  "Tue 8 Dec 920 kW 11 AM 13,359 kWh 14% Reliable",
+  "Wed 9 Dec 932 kW 11 AM 13,425 kWh 19% Good",
+  "Thu 10 Dec 994 kW 3 PM 13,958 kWh 42% Typical-pattern outlook",
+  "Fri 11 Dec 952 kW 11 AM 13,379 kWh 26% Typical-pattern outlook",
+  "Sat 12 Dec · rest day 410 kW 2 PM 8,210 kWh n/a Typical-pattern outlook",
+  "Sun 13 Dec · rest day 340 kW 3 PM 7,542 kWh n/a Typical-pattern outlook",
+  "Mon 14 Dec 955 kW 2 PM 13,594 kWh 29% Typical-pattern outlook"
+ ],
+ "trust_table": [],
+ "bill_hero": "DECEMBER 2026 · PROJECTED BILL RM 224,298 RM 129,854 so far 46% of this bill is the peak charge, set by your single highest half-hour of the month — 1,041 kW so far, projected 1,060 kW.",
+ "whatif": "Aircond 12% 2 PM–6 PM — the rest of December 2026 BILL · DECEMBER 2026 − RM 952 RM 224,298 → RM 223,346 PEAK CHARGE LEVEL 1,060 kW unchanged ENERGY USED 2,725 kWh less than before (0.7%) WARMEST THE ROOM GETS 25.0 °C around 6 PM · within your limit Good trade This month’s highest demand (1,041 kW) has already happened and the forecast does not beat it — changes from now can only save energy cost. To see the peak-",
+ "whatif_typical": "Aircond 12% 2 PM–6 PM — a typical January 2027 BILL · JANUARY 2027 − RM 7,076 RM 217,057 → RM 209,982 PEAK CHARGE LEVEL 964 kW ▼ 62 kW vs 1,025 kW ENERGY USED 3,162 kWh less than before (0.9%) WARMEST THE ROOM GETS 25.0 °C around 6 PM · within your limit Good trade The projected peak drops by 62 kW, worth about RM 6,085 in p",
+ "savings_typical": "YOU COULD SAVE OVER A TYPICAL JANUARY 2027 RM 13,1366.1% Peak 1,025 kW → 893 kW · bill RM 217,057 → RM 203,922.",
+ "savings_curtail_typical": "YOU COULD SAVE OVER A TYPICAL JANUARY 2027 RM 16,6727.7% Peak 1,025 kW → 893 kW · bill RM 217,057 → RM 200,385.",
+ "savings_cap_typical": "YOU COULD SAVE OVER A TYPICAL JANUARY 2027 RM 8,0043.7% Peak 1,025 kW → 943 kW · bill RM 217,057 → RM 209,053.",
+ "retrain_s": 6.594462156295776,
+ "forecast_table_after_closure": [
+  "Tue 8 Dec 920 kW 11 AM 13,359 kWh 14% Reliable",
+  "Wed 9 Dec 932 kW 11 AM 13,425 kWh 19% Good",
+  "Thu 10 Dec · rest day 379 kW 3 PM 7,708 kWh n/a Typical-pattern outlook",
+  "Fri 11 Dec 910 kW 11 AM 13,204 kWh 17% Typical-pattern outlook",
+  "Sat 12 Dec · rest day 410 kW 11 AM 8,133 kWh n/a Typical-pattern outlook",
+  "Sun 13 Dec · rest day 337 kW 3 PM 7,316 kWh n/a Typical-pattern outlook",
+  "Mon 14 Dec 1,000 kW 2 PM 13,433 kWh 44% Typical-pattern outlook"
+ ],
+ "js_errors": []
+}

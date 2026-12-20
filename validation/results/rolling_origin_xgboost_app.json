@@ -1,0 +1,102 @@
+{
+ "sewa": {
+  "cutoffs_trained": 8,
+  "rows": [
+   {
+    "horizon": "next hour",
+    "n": 8,
+    "cv_rmse": 1.0076976077395203,
+    "nmbe": 0.40201295022146744,
+    "typical_week_cv_rmse": 18.240859829177783,
+    "gain_vs_typical_week_pct": 94.47560248159122,
+    "coverage90": 100
+   },
+   {
+    "horizon": "2–6 h ahead",
+    "n": 40,
+    "cv_rmse": 1.665045155607638,
+    "nmbe": 1.1577143132042171,
+    "typical_week_cv_rmse": 17.839975138878593,
+    "gain_vs_typical_week_pct": 90.66677423793595,
+    "coverage90": 100
+   },
+   {
+    "horizon": "7–24 h ahead",
+    "n": 144,
+    "cv_rmse": 3.559120651873838,
+    "nmbe": 1.0409595721760927,
+    "typical_week_cv_rmse": 17.649236340671607,
+    "gain_vs_typical_week_pct": 79.83413795829762,
+    "coverage90": 90.97222222222221
+   },
+   {
+    "horizon": "25–48 h ahead",
+    "n": 192,
+    "cv_rmse": 4.356349220945723,
+    "nmbe": 0.7796642042960165,
+    "typical_week_cv_rmse": 17.769116800557544,
+    "gain_vs_typical_week_pct": 75.48359172916781,
+    "coverage90": 90.625
+   },
+   {
+    "horizon": "3–7 days ahead",
+    "n": 960,
+    "cv_rmse": 7.832123466925153,
+    "nmbe": -3.9390777818435447,
+    "typical_week_cv_rmse": 18.578849004187,
+    "gain_vs_typical_week_pct": 57.84387146286578,
+    "coverage90": 91.14583333333334
+   }
+  ]
+ },
+ "cubems": {
+  "cutoffs_trained": 8,
+  "rows": [
+   {
+    "horizon": "next hour",
+    "n": 8,
+    "cv_rmse": 4.420382678710246,
+    "nmbe": 1.4166654629824893,
+    "typical_week_cv_rmse": 10.384348241653885,
+    "gain_vs_typical_week_pct": 57.43225693280271,
+    "coverage90": 100
+   },
+   {
+    "horizon": "2–6 h ahead",
+    "n": 40,
+    "cv_rmse": 10.193831144292957,
+    "nmbe": 4.338110861718253,
+    "typical_week_cv_rmse": 9.76307141421434,
+    "gain_vs_typical_week_pct": -4.41213335233277,
+    "coverage90": 95
+   },
+   {
+    "horizon": "7–24 h ahead",
+    "n": 144,
+    "cv_rmse": 11.280965774338712,
+    "nmbe": 2.9133365162705367,
+    "typical_week_cv_rmse": 13.008350477222486,
+    "gain_vs_typical_week_pct": 13.27904491740447,
+    "coverage90": 99.30555555555556
+   },
+   {
+    "horizon": "25–48 h ahead",
+    "n": 192,
+    "cv_rmse": 12.518344492832295,
+    "nmbe": 0.25566486137730227,
+    "typical_week_cv_rmse": 12.105058868307953,
+    "gain_vs_typical_week_pct": -3.414156255004741,
+    "coverage90": 95.83333333333334
+   },
+   {
+    "horizon": "3–7 days ahead",
+    "n": 957,
+    "cv_rmse": 28.861424602521712,
+    "nmbe": 0.45462364800076754,
+    "typical_week_cv_rmse": 27.713812297316554,
+    "gain_vs_typical_week_pct": -4.140939878258032,
+    "coverage90": 91.95402298850574
+   }
+  ]
+ }
+}

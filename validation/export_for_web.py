@@ -32,6 +32,17 @@ if os.path.exists(p):
     S["dist"] = {"use": use, "cv": np.round(cv, 2).tolist(), "naive": np.round(nv, 2).tolist()}
     S["protocol"] = "train 2016 → test 2017, hour-ahead; 100 random buildings from the 315 that passed the data-quality screen (Office, Entertainment/public assembly, Lodging/residential; Retail had only 4 and none was drawn)"
     out["bdg2"] = S
+live = {}
+pm = os.path.join(R, "mid_month_projection.json")
+if os.path.exists(pm):
+    mm = json.load(open(pm)); live["mid_month"] = {"cutoffs": len(mm), "mean_abs_bill_error_pct": float(np.mean([abs(x["billErr"]) for x in mm])), "mean_abs_peak_error_pct": float(np.mean([abs(x["mdErr"]) for x in mm])),
+        "by_dataset": {d: {"cutoffs": len([x for x in mm if x["dataset"] == d]), "bill": float(np.mean([abs(x["billErr"]) for x in mm if x["dataset"] == d])), "peak": float(np.mean([abs(x["mdErr"]) for x in mm if x["dataset"] == d]))} for d in sorted({x["dataset"] for x in mm})}}
+pr = os.path.join(R, "rolling_origin_demo.json")
+if os.path.exists(pr): live["rolling_origin"] = json.load(open(pr))
+pp = os.path.join(R, "js_vs_xgboost_parity.json")
+if os.path.exists(pp):
+    par = json.load(open(pp)); par.pop("rows", None); live["parity"] = par
+if live: out["live"] = live
 dst = os.path.join(H, "..", "public", "data", "validation.json")
 json.dump(out, open(dst, "w"), separators=(",", ":"), default=lambda o: float(o) if hasattr(o, "__float__") else str(o)); print("wrote", os.path.normpath(dst), round(os.path.getsize(dst) / 1024), "KB | bdg2 included:", out["bdg2"] is not None)
 if out["bdg2"]: print(json.dumps(out["bdg2"]["extra"], indent=0)[:700]); print(out["bdg2"]["by_use_table"])
