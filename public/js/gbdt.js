@@ -102,6 +102,10 @@ export function trainGBDT(X, y, n, p, opts = {}, onProgress) {
 
 export function predictRow(model, x, off = 0) {
   let s = model.base;
+  if (model.f32) {      // trees trained by XGBoost: it compares float32 values, so do the same (thresholds are already float32)
+    for (const t of model.trees) { let nd = 0; while (t.feat[nd] >= 0) nd = Math.fround(x[off + t.feat[nd]]) <= t.thr[nd] ? t.left[nd] : t.right[nd]; s += t.val[nd]; }
+    return s;
+  }
   for (const t of model.trees) { let nd = 0; while (t.feat[nd] >= 0) nd = x[off + t.feat[nd]] <= t.thr[nd] ? t.left[nd] : t.right[nd]; s += t.val[nd]; }
   return s;
 }

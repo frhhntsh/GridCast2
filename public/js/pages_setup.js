@@ -133,24 +133,30 @@ function profileSection() {
 }
 
 // ---------------------------------------------------------------- training
+/** Which model made the forecasts: XGBoost via the local server, or the built-in backup (with the reason). */
+export function engineNote(m) {
+  const e = m && m.engine; if (!e) return null;
+  if (e.name === 'XGBoost') return h('p', { class: 'tiny', style: 'margin-top:10px' }, h('b', null, `Model: XGBoost ${e.version || ''}. `), 'It is trained on your file by a small program running on this computer. XGBoost was chosen because it had the lowest error in our test of XGBoost, LightGBM and CatBoost on the national grid data (15.3, 15.7 and 21.1 MW).');
+  return callout(h('b', null, 'Backup model in use. '), `${e.note || 'XGBoost is not available.'} The forecast still works, but it is not XGBoost. To use XGBoost, start GridCast with the start_gridcast file.`);
+}
 function trainSection() {
   const m = S.modelState, ready = m.state === 'ready', v = S.verdict;
   const canTrain = !!S.data && m.state !== 'training';
   const kids = [h('h3', null, '3 · Train the model')];
   if (!S.data) kids.push(h('p', { class: 'muted', style: 'margin-top:6px' }, 'Choose your data above first.'));
   else {
-    kids.push(h('p', { class: 'tiny', style: 'margin:4px 0 12px' }, 'GridCast learns how this building behaves by hour, weekday and holiday, tests itself on your most recent weeks, and keeps the simpler method wherever it is not clearly better. It takes a few seconds and runs on your computer.'));
+    kids.push(h('p', { class: 'tiny', style: 'margin:4px 0 12px' }, 'GridCast learns how this building behaves by hour, weekday and holiday, tests itself on your most recent weeks, and keeps the simpler method wherever it is not clearly better. It takes a few seconds and runs on your computer; your data is not sent anywhere else.'));
     kids.push(h('div', { style: 'display:flex;gap:12px;align-items:center;flex-wrap:wrap' }, h('button', { class: 'btn', disabled: !canTrain, onclick: () => startTraining(hooks.rerender) }, ready ? (S.modelStale ? 'Re-train with the new settings' : 'Re-train') : 'Train and start'), S.mode === MODES.demo ? h('span', { class: 'tiny' }, `Present: ${fmtDate(S.data.startMs + S.O * 3.6e6)} ${fmtHour(new Date(S.data.startMs + S.O * 3.6e6).getUTCHours())} — the model sees nothing after this.`) : null));
   }
   if (m.state === 'training') kids.push(h('div', { style: 'margin-top:14px' }, h('div', { class: 'progress' }, h('span', { style: `width:${Math.round(m.p * 100)}%` })), h('p', { class: 'tiny', style: 'margin-top:6px' }, `${Math.round(m.p * 100)}% — ${m.label}`)));
   if (m.state === 'error') kids.push(h('div', { class: 'callout bad-callout', style: 'margin-top:14px' }, m.error));
-  if (ready && v) kids.push(h('div', { style: 'margin-top:14px' }, h('span', { class: 'sticker ' + ({ good: 'ok', ok: 'watch', weak: 'alert' }[v.level]) }, { good: 'Model ready', ok: 'Model ready — use with care', weak: 'Weak model' }[v.level]), h('p', { style: 'margin-top:10px' }, v.text),
+  if (ready && v) kids.push(h('div', { style: 'margin-top:14px' }, h('span', { class: 'sticker ' + ({ good: 'ok', ok: 'watch', weak: 'alert' }[v.level]) }, { good: 'Model ready', ok: 'Model ready — use with care', weak: 'Weak model' }[v.level]), h('p', { style: 'margin-top:10px' }, v.text), engineNote(S.model),
     h('div', { style: 'margin-top:12px' }, h('button', { class: 'btn', onclick: () => { S.settings.setupDone = true; save(); hooks.go('now'); } }, 'Open the dashboard →'))));
   return card('', ...kids);
 }
 
 export function pageSetup() {
-  const intro = S.data ? h('p', null, `Current building: ${S.settings.building} — ${S.mode === MODES.demo ? 'demo data' : 'your uploaded data'}.`) : h('p', null, 'Three steps: give GridCast your building’s meter data, tell it about the building, and let it learn. Everything runs in your browser.');
+  const intro = S.data ? h('p', null, `Current building: ${S.settings.building} — ${S.mode === MODES.demo ? 'demo data' : 'your uploaded data'}.`) : h('p', null, 'Three steps: give GridCast your building’s meter data, tell it about the building, and let it learn. Everything runs on your computer.');
   return h('div', null, section('Set up your building', null), intro,
     h('div', { class: 'grid g2', style: 'margin-top:18px;align-items:start' }, dataSection(), demoSection()),
     h('div', { style: 'margin-top:20px' }, profileSection()), h('div', { style: 'margin-top:20px' }, trainSection()),

@@ -4,7 +4,7 @@ import { S, MODES, defaultFlexKw } from './store.js';
 import { nextHourStatus, dailyOutlook, peakAt } from './live.js';
 import { metrics } from './forecast.js';
 import { make, afterMount, COL } from './charts.js';
-import { hooks, section, card, stat, chartBox, callout, simBadge } from './ui.js';
+import { hooks, section, card, stat, chartBox, callout, simBadge, tiles } from './ui.js';
 
 const H = 3.6e6, DS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const lab = (startMs, t) => { const d = new Date(startMs + t * H), hr = d.getUTCHours(); return (hr === 0 || hr === 12 ? `${DS[d.getUTCDay()]} ` : '') + fmtHour(hr).replace('\u00A0', ' '); };
@@ -70,9 +70,9 @@ export function pageNow() {
     stat('Projected bill this month', rm(c.bills.projected.total), `${rm(c.bills.toDate.total)} so far · measured + 7-day forecast + typical week`),
     stat('Projected peak this month', kw(c.bills.projected.mdKw), isNaN(c.mdSoFar) ? 'still being set' : `${kw(c.mdSoFar)} reached so far`, 'peach'),
     stat('Peak charge if nothing changes', rm(c.bills.projected.md), `${nf((c.bills.projected.md / c.bills.projected.total) * 100)}% of the projected bill`, 'lilac'));
-  const quick = h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' }, [['forecast', 'See the 7-day outlook'], ['whatif', 'Try a what-if'], ['savings', 'Plan my savings'], ['bills', 'Understand my bill']].map(([p, l]) => h('button', { class: 'chipbtn', onclick: () => hooks.go(p) }, l)));
+  const quick = tiles([['forecast', 'See the 7-day outlook', 'forecast'], ['whatif', 'Try a what-if', 'whatif'], ['savings', 'Plan my savings', 'savings'], ['bills', 'Understand my bill', 'bills']], hooks.go);
   return h('div', null, head, h('div', { class: 'grid g-hero' }, hero, side), section('Last 2 days and next 2 days', 'Dark line = measured, teal dotted = GridCast’s forecast with its range' + (S.mode === MODES.demo && S.showTruth !== false ? ', grey = what really happened afterwards (demo only)' : '') + '.'),
-    h('div', { class: 'grid g-wide' }, card('', box), todo), section('This month'), glance, h('div', { style: 'margin-top:24px' }, quick));
+    h('div', { class: 'grid g-wide' }, card('', box), todo), section('This month'), glance, section('What would you like to do next?'), quick);
 }
 
 // ---------------------------------------------------------------- FORECAST
@@ -89,5 +89,6 @@ export function pageForecast() {
   if (y && S.showTruth !== false) { const a = [], p = []; for (let k = 1; k <= 168; k++) { const v = y[L.O + k]; if (v === v) { a.push(v); p.push(L.fc[k - 1]); } } if (a.length > 24) { const mm = metrics(Float64Array.from(a), Float64Array.from(p)); demoKpi = callout(`Demo check: over the ${a.length} hours that followed, this forecast was off by about ${nf(mm.cv_rmse, 1)}% on average${Math.abs(mm.nmbe) >= 1 ? ` and ran ${nf(Math.abs(mm.nmbe), 1)}% ${mm.nmbe < 0 ? 'high' : 'low'}` : ''}.`); } }
   return h('div', null, section('7-day outlook', `Forecast from ${fmtDate(L.nowMs)} onwards, with the range GridCast expects about 9 times in 10.`, S.mode === MODES.demo ? simBadge() : null), card('', box), demoKpi ? h('div', { style: 'margin-top:14px' }, demoKpi) : null,
     h('div', { style: 'margin-top:20px' }, table),
-    h('p', { class: 'tiny', style: 'margin-top:14px' }, 'The next few hours are the most reliable. Further out, a building mostly follows its usual weekly pattern, so days 3–7 are an outlook rather than a promise. Add upcoming public holidays on the Setup page so they are treated as rest days.'));
+    h('p', { class: 'tiny', style: 'margin-top:14px' }, 'The next few hours are the most reliable. Further out, a building mostly follows its usual weekly pattern, so days 3–7 are an outlook rather than a promise. Add upcoming public holidays on the Setup page so they are treated as rest days.'),
+    h('p', { class: 'tiny', style: 'margin-top:6px' }, m && m.engine ? (m.engine.name === 'XGBoost' ? `Forecast model: XGBoost ${m.engine.version || ''}.` : 'Forecast model: built-in backup model (XGBoost was not available).') : ''));
 }

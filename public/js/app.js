@@ -33,13 +33,39 @@ function playEntrance(root) {
 
 hooks.toast = (msg) => { document.querySelectorAll('.toast').forEach((n) => n.remove()); const t = h('div', { class: 'toast' }, msg); document.body.append(t); setTimeout(() => t.remove(), 4200); };
 
+let noticeOff = false;
+const PAGE_INFO = {
+  setup: ['Setup', 'Tell GridCast about your building and let it learn from your meter readings.'],
+  now: ['Now', 'Where your building stands this hour, and what to do about it.'],
+  forecast: ['Forecast', 'What to expect over the next seven days.'],
+  usage: ['Usage', 'How your building has used electricity so far.'],
+  bills: ['Bills', 'What your TNB bill is made of, and where the peak charge comes from.'],
+  whatif: ['What-if', 'Try a change and see what it could do to your bill.'],
+  savings: ['Savings', 'The best way to cut your monthly peak charge.'] };
+const WAVE = '<svg viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 34C180 6 360 6 560 26S940 62 1160 40 1380 8 1440 18V60H0Z"/></svg>';
+
+function noticeBar() {
+  if (noticeOff) return null;
+  const msg = S.mode === MODES.demo ? ['You are looking at a demo building. ', 'Its readings are synthetic and the savings shown are simulated, not measured.'] : ['Savings shown here are simulated from your data, not measured. ', 'Forecasts are estimates with a stated range.'];
+  return h('div', { class: 'notice' }, h('div', { class: 'notice-in' }, h('span', null, h('b', null, msg[0]), msg[1]),
+    h('button', { class: 'notice-x', 'aria-label': 'Hide this message', title: 'Hide this message', onclick: () => { noticeOff = true; render(); } }, '×')));
+}
+
 function header() {
-  const s = S.settings, nav = h('nav', { class: 'nav' }, Object.entries(PAGES).map(([k, [label]]) => h('button', { class: S.page === k ? 'on' : '', onclick: () => hooks.go(k) }, label)));
-  return h('header', { class: 'top' }, h('div', { class: 'wrap top-inner' },
-    h('a', { class: 'logo', href: '#', onclick: (e) => { e.preventDefault(); hooks.go(S.data ? 'now' : 'setup'); } }, h('span', { html: LOGO_SVG }), h('span', { class: 'logo-word' }, 'GridCast', h('i', null, '.my'))),
-    nav,
-    h('div', { style: 'display:flex;align-items:center;gap:10px' }, S.mode === MODES.demo ? simBadge() : null,
-      h('button', { class: 'who', onclick: () => hooks.go('setup') }, h('span', { class: 'avatar' }, (s.managerName || s.building || '?').trim().charAt(0).toUpperCase()), h('span', null, s.building, h('small', null, S.mode === MODES.demo ? 'Demo building' : S.mode === MODES.upload ? 'Your data' : 'Not set up'))))));
+  const s = S.settings, nav = h('nav', { class: 'nav', 'aria-label': 'Main' }, Object.entries(PAGES).map(([k, [label]]) => h('button', { class: S.page === k ? 'on' : '', onclick: () => hooks.go(k) }, label)));
+  const mode = S.mode === MODES.demo ? 'Demo building' : S.mode === MODES.upload ? 'Your data' : 'Not set up';
+  return h('header', { class: 'top' },
+    h('div', { class: 'util' }, h('div', { class: 'wrap util-in' }, h('span', { class: 'util-note' }, 'Know your peak before it costs you'),
+      h('div', { class: 'util-right' }, S.mode === MODES.demo ? [simBadge(), h('span', { class: 'util-sep' })] : null,
+        h('button', { class: 'who', title: 'Change building or data', onclick: () => hooks.go('setup') }, s.building, h('small', null, mode))))),
+    h('div', { class: 'wrap mainbar' },
+      h('a', { class: 'logo', href: '#', onclick: (e) => { e.preventDefault(); hooks.go(S.data ? 'now' : 'setup'); } }, h('span', { html: LOGO_SVG }), h('span', { class: 'logo-word' }, 'GridCast', h('i', null, '.my'))),
+      nav));
+}
+
+function banner() {
+  const [t, d] = PAGE_INFO[S.page] || ['', ''];
+  return h('section', { class: 'banner' }, h('div', { class: 'banner-in' }, h('div', { class: 'banner-title' }, t), h('p', { class: 'banner-sub' }, d)), h('span', { html: WAVE }));
 }
 
 function demoBar() {
@@ -64,7 +90,15 @@ function trainStrip() {
 }
 
 function footer() {
-  return h('footer', null, h('div', { class: 'wrap' }, h('b', null, 'GridCast.my'), ' — AI load forecasting & demand-response decision support for Malaysian commercial buildings. Forecasts are estimates with a stated range. Tariff: TNB RP4 (from 1 Jul 2025). GridCast gives advice only and never switches equipment.'));
+  const link = (k, label) => h('a', { href: '#', onclick: (e) => { e.preventDefault(); hooks.go(k); } }, label);
+  const mode = S.mode === MODES.demo ? 'Demo building (synthetic readings)' : S.mode === MODES.upload ? 'Your own meter data' : 'No building chosen yet';
+  const band = h('div', { class: 'foot-main' }, h('div', { class: 'wrap foot-grid' },
+    h('div', { class: 'foot-col' }, h('div', { class: 'foot-brand' }, h('span', { class: 'foot-logo', html: LOGO_SVG.replace('id="lg"', 'id="lg2"').replace('url(#lg)', 'url(#lg2)') }), h('span', { class: 'foot-word' }, 'GridCast', h('i', null, '.my'))),
+      h('p', { style: 'margin-top:14px;max-width:34ch' }, 'Know your peak before it costs you.')),
+    h('div', { class: 'foot-col' }, h('h4', null, 'Quicklinks'), link('now', 'Now'), link('forecast', 'Forecast'), link('usage', 'Usage')),
+    h('div', { class: 'foot-col' }, h('h4', null, 'Plan'), link('bills', 'Bills'), link('whatif', 'What-if'), link('savings', 'Savings')),
+    h('div', { class: 'foot-col' }, h('h4', null, 'Your building'), h('p', null, S.settings.building || 'Not set up'), h('p', { style: 'opacity:.85' }, mode), link('setup', 'Change building or data'))));
+  return [band, h('footer', null, h('div', { class: 'wrap' }, h('b', null, 'GridCast.my'), ' — AI load forecasting & demand-response decision support for Malaysian commercial buildings. Forecasts are estimates with a stated range. Tariff: TNB RP4 (from 1 Jul 2025). GridCast gives advice only and never switches equipment.'))];
 }
 
 function gate() {   // pages that need a trained model
@@ -82,7 +116,7 @@ function render(progressOnly) {
   const gated = NEEDS_MODEL.has(S.page) && !S.live; if (wasGate && !gated) enter = true; wasGate = gated;
   const [, fn] = PAGES[S.page]; let body;
   try { body = NEEDS_MODEL.has(S.page) && !S.live ? gate() : fn(); } catch (e) { console.error(e); body = h('div', { class: 'card errcard' }, h('h2', null, 'Something went wrong on this page'), h('p', { class: 'muted' }, String(e.message || e)), h('button', { class: 'btn small', onclick: () => hooks.go('setup') }, 'Back to Setup')); }
-  $('#app').replaceChildren(header(), demoBar() || document.createComment(''), trainStrip() || document.createComment(''), h('main', null, h('div', { class: 'wrap' }, body)), footer());
+  $('#app').replaceChildren(noticeBar() || document.createComment(''), header(), banner(), demoBar() || document.createComment(''), trainStrip() || document.createComment(''), h('main', null, h('div', { class: 'wrap' }, body)), ...footer());
   runMount();
   if (enter) playEntrance($('main'));
   enter = false;
@@ -102,6 +136,9 @@ async function boot() {
   S.page = S.data && S.settings.setupDone ? 'now' : 'setup'; render();
   if (S.data && S.settings.setupDone) startTraining(hooks.rerender);
 }
+const totop = h('button', { class: 'totop', 'aria-label': 'Back to top', title: 'Back to top', onclick: () => window.scrollTo({ top: 0, behavior: 'smooth' }) }, h('span', { html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V5M5 12l7-7 7 7"/></svg>' }));
+document.body.append(totop);
+window.addEventListener('scroll', () => totop.classList.toggle('show', window.scrollY > 420), { passive: true });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) redrawCharts(); });
 window.addEventListener('focus', () => redrawCharts());
 boot();

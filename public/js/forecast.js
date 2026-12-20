@@ -150,7 +150,7 @@ export const MODEL_PARAMS = { nTrees: 300, lr: 0.07, depth: 6, subsample: 0.8, c
 
 /** y: hourly kW with NaN gaps. Returns a trained "model" object plus honest hold-out metrics. onProgress(0..1, label). */
 export function trainPipeline(y, startMs, opts = {}, onProgress = () => {}) {
-  const n = y.length, offDays = opts.off || { dows: [5, 6], dates: [] }, params = { ...MODEL_PARAMS, ...(opts.params || {}) };
+  const n = y.length, trainer = opts.trainer || trainGBDT, offDays = opts.off || { dows: [5, 6], dates: [] }, params = { ...MODEL_PARAMS, ...(opts.params || {}) };
   const nDays = Math.floor(n / 24), hd = nDays >= 120 ? 28 : nDays >= 56 ? 14 : 7, cut = n - hd * 24;
   const report = (a, b, label) => onProgress(a + (b - a) * 0, label);
   const info = { holdoutDays: hd, nDays, n, offDays };
@@ -164,7 +164,7 @@ export function trainPipeline(y, startMs, opts = {}, onProgress = () => {}) {
     const nTr = trainN < 0 ? m.n : trainN, nTe = m.n - nTr;
     if (nTr < 500 || nTe < 48) throw new Error('Not enough usable history to train (need at least 5 weeks of hourly data without large gaps).');
     const enc = encodeMatrix(H, m);
-    const gb = trainGBDT(enc.Z.subarray(0, nTr * m.p), enc.tgt.subarray(0, nTr), nTr, m.p, params, (d, T) => onProgress(Math.min(0.98, (step + d / T) / total), `Learning the ${H === 1 ? 'next-hour' : 'day-ahead'} pattern (check run)`));
+    const gb = trainer(enc.Z.subarray(0, nTr * m.p), enc.tgt.subarray(0, nTr), nTr, m.p, params, (d, T) => onProgress(Math.min(0.98, (step + d / T) / total), `Learning the ${H === 1 ? 'next-hour' : 'day-ahead'} pattern (check run)`));
     const yte = m.y.subarray(nTr), pm = predictBatch(gb, H, m, nTr), te = m.idx.subarray(nTr);
     const cands = H === 1 ? ['lag1'] : ['lag24', 'lag168', 'avg'], bm = {};
     for (const c of cands) bm[c] = metrics(yte, Float64Array.from(te, (t) => baselineValue(c, y, t)));
@@ -212,14 +212,14 @@ export function trainPipeline(y, startMs, opts = {}, onProgress = () => {}) {
   const final = {};
   for (const H of [1, 24]) {
     const m = buildMatrix(y, 0, n, H, startMs, offDays), enc = encodeMatrix(H, m);
-    final[H] = trainGBDT(enc.Z, enc.tgt, m.n, m.p, params, (d, T) => onProgress(Math.min(0.99, (step + d / T) / total), `Training the final ${H === 1 ? 'next-hour' : 'day-ahead'} model`)); step++;
+    final[H] = trainer(enc.Z, enc.tgt, m.n, m.p, params, (d, T) => onProgress(Math.min(0.99, (step + d / T) / total), `Training the final ${H === 1 ? 'next-hour' : 'day-ahead'} model`)); step++;
   }
   const relQ = BUCKETS.map((_, b) => {            // 99 quantiles of the relative error per horizon: used for "chance of a new monthly peak"
     const r = resid[b].length >= 60 ? resid[b] : (eval_[24].rel.length >= 60 ? eval_[24].rel : null), scale = resid[b].length >= 60 ? INFL[b] : widen[b], qs = [];
     for (let i = 1; i <= 99; i++) qs.push(r ? quantile(r, i / 100) * scale : -0.25 + (0.5 * i) / 100);
     return qs;
   });
-  const model = { version: 1, offDays, h1Steps, intervals, blend, relQ, trainedAt: Date.now(), info,
+  const model = { version: 1, offDays, h1Steps, intervals, blend, relQ, trainedAt: Date.now(), info, engine: { ...(opts.engine || { name: 'Built-in model' }), ...(final[1].engine && final[1].engine.version ? { version: final[1].engine.version } : {}) }, trainSeconds: (final[1].trainSeconds || 0) + (final[24].trainSeconds || 0),
     H1: { useModel: eval_[1].useModel, model: final[1], base: 'lag1', holdout: eval_[1].mm, baseline: eval_[1].bm.lag1 },
     H24: { useModel: eval_[24].useModel, model: final[24], baseline: eval_[24].bestB, holdout: eval_[24].mm, baselineMetrics: eval_[24].bm[eval_[24].bestB] },
     byBucket };
